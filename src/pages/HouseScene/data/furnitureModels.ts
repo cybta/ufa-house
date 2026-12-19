@@ -1,5 +1,15 @@
 import type { ThreeModel } from '../../../types';
 
+// Screen centre in world coordinates, including its offset in the TV cabinet.
+function tvChair(name: string, x: number, z: number): ThreeModel {
+  return {
+    name,
+    model: '/3dmodels/dining/chair.glb',
+    position: [x, 0.6, z],
+    rotation: [0, Math.atan2(-10.5 - x, 3.7035 - z), 0],
+  };
+}
+
 export const furnitureModels: ThreeModel[] = [
   {
     name: 'entrance',
@@ -37,19 +47,14 @@ export const furnitureModels: ThreeModel[] = [
     rotation: [0, Math.PI, 0],
   },
   {
-    // Dining set: walnut table 160 x 80 cm with 6 chairs (2 per side, 1 at
-    // each end), 249 x 165 x 85 cm overall, origin at the centre of its
-    // footprint. From ref/Models/table-chairs/Dining set.blend with
-    // tools/furniture/export_furniture.py (no scaling). In the open space
-    // between kitchen and living room, long side east-west, centred on the
-    // tile / wood seam (x -8.45..-5.95, z 0.77..2.43): 1.2 m to the kitchen
-    // counter, ~0.85 m to the sofa chaise, and the hall opening (south wall,
-    // x -7.84..-6.65) left clear.
+    // Dining set 120x75 - tucked.blend, exported with export_furniture.py.
+    // One chair per side. Keep the west edge at x = -7.8 beside the TV chairs.
     name: 'diningSet',
     model: '/3dmodels/living/dining-set.glb',
-    position: [-7.2, 0.6, 1.6],
+    position: [-6.985, 0.6, 1.6],
     rotation: [0, 0, 0],
   },
+  tvChair('livingTvChairWest', -8.5, 0.8),
   {
     name: 'utilityRoom',
     model: '/3dmodels/utility-room.glb',
