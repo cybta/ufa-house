@@ -259,7 +259,7 @@ for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type=='VIEW_3D':
             space=area.spaces.active
-            space.overlay.show_overlays=False
+            space.overlay.show_overlays=True
             space.shading.color_type='MATERIAL'
             space.region_3d.view_distance=3.6
             space.region_3d.view_location=(0,-.32,.42)
@@ -273,3 +273,4 @@ s.render.resolution_y=1240
 s.render.resolution_percentage=65
 s.render.filepath=str(out/'angle.png')
 bpy.ops.render.render(write_still=True)
+

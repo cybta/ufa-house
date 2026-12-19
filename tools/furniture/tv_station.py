@@ -341,7 +341,7 @@ for screen_data in bpy.data.screens:
     for area in screen_data.areas:
         if area.type=='VIEW_3D':
             space=area.spaces.active
-            space.overlay.show_overlays=False
+            space.overlay.show_overlays=True
             space.shading.color_type='MATERIAL'
             space.region_3d.view_distance=4.8
             space.region_3d.view_location=(0,-.17,H/2)
@@ -354,6 +354,7 @@ box('Wall',-6,6,-.12,-.001,-.15,4,plaster,0)
 box('Floor',-6,6,0,9,-.08,0,wood,0)
 box('Ceiling',-6,6,0,9,H+.001,H+.1,plaster,0)
 bpy.ops.render.render(write_still=True)
+
 
 
 
