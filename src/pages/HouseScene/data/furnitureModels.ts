@@ -14,9 +14,32 @@ export const furnitureModels: ThreeModel[] = [
     rotation: [0, -Math.PI / 2, 0],
   },
   {
+    // Sectional with chaise, 230 x 153 cm (scaled down from 275 cm on export:
+    // tools/furniture/export_furniture.py ... 2.30). Back 3 cm off the living
+    // room's west wall (x = wall + 0.03 + 0.42 back depth), facing east;
+    // chaise at the north end (towards the windows).
+    name: 'livingSofa',
+    model: '/3dmodels/living/sectional.glb',
+    position: [-10.39, 0.6, 1.50],
+    rotation: [0, Math.PI / 2, 0],
+  },
+  {
+    // TV wall unit, 260 x 42 x 280 cm (floor to ceiling). Against the living
+    // room's south wall, centred between the west corner (x -10.84) and the
+    // hall opening (x -7.84), facing north. Its back is at its origin, so z is
+    // the wall (3.75) minus 5 mm. Exported from ref/Models/TV Station with
+    // tools/furniture/export_furniture.py
+    name: 'livingTvStation',
+    model: '/3dmodels/living/tv-station.glb',
+    position: [-9.55, 0.6, 3.745],
+    rotation: [0, Math.PI, 0],
+  },
+  {
     name: 'utilityRoom',
     model: '/3dmodels/utility-room.glb',
-    position: [-5.555, 0.6, 7.45],
+    // Lines its door up with the house's door opening.
+    // Must match "placement" in tools/rooms/build_rooms.py
+    position: [-5.535, 0.6, 7.42],
     rotation: [0, Math.PI / 2, 0],
   },
   {
@@ -33,8 +56,8 @@ export const furnitureModels: ThreeModel[] = [
   },
   {
     name: 'bigBed',
-    model: '/3dmodels/bigBedRoom.glb',
-    position: [-8.9, 3.6, 2],
+    model: '/3dmodels/big-room/bed.glb',
+    position: [-9.7, 3.6, 1.75],
     rotation: [0, Math.PI / 2, 0],
   },
   {

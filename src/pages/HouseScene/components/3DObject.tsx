@@ -3,12 +3,17 @@ import { useGLTF } from '@react-three/drei';
 import { useTrimesh } from '@react-three/cannon';
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
+import { prepareModel } from '../utils/prepareModel';
+import { applySurfaces, type SurfaceId } from '../materials/surfaces';
 
 interface PhysicsObjectProps {
   url: string;
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number] | number;
+  surfaces?: Record<string, SurfaceId>;
+  nodeOffsets?: Record<string, [number, number, number]>;
 }
 
 export const PhysicsObject = ({
@@ -16,12 +21,25 @@ export const PhysicsObject = ({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   scale = 1,
+  surfaces,
+  nodeOffsets,
 }: PhysicsObjectProps) => {
   const { scene } = useGLTF(url);
 
   // We clone the scene so that multiple instances of the same
   // model don't interfere with each other's transformations
-  const copiedScene = useMemo(() => scene.clone(), [scene]);
+  const gl = useThree((state) => state.gl);
+  const copiedScene = useMemo(() => {
+    const clone = scene.clone();
+    if (surfaces) applySurfaces(clone, surfaces);
+    if (nodeOffsets) {
+      Object.entries(nodeOffsets).forEach(([name, [x, y, z]]) => {
+        clone.getObjectByName(name)?.position.add(new THREE.Vector3(x, y, z));
+      });
+    }
+    prepareModel(clone, gl.capabilities.getMaxAnisotropy());
+    return clone;
+  }, [scene, gl, surfaces, nodeOffsets]);
 
   const { vertices, indices } = useMemo(() => {
     const combinedVertices: number[] = [];

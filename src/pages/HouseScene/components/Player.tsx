@@ -6,14 +6,30 @@ import { useThree, useFrame } from '@react-three/fiber';
 
 const SPEED = 5; // Reduced slightly for better control through narrow doors
 
+// Body: a 167 cm person, eyes ~11 cm below the top of the head
+const PLAYER_HEIGHT = 1.67;
+const EYES_BELOW_TOP = 0.11;
+const RADIUS = 0.25; // collision sphere, rests on the floor
+const EYE_OFFSET = PLAYER_HEIGHT - EYES_BELOW_TOP - RADIUS; // above the sphere's centre
+
+// Lens on 35 mm film; three.js fits the film to the wider side, so this sets
+// the *horizontal* view on any screen shape: 17.5 mm = 90 deg, 15.5 mm = 97 deg.
+// A wider view makes rooms feel deeper and more spacious, but too wide
+// (~113 deg, the old fixed vertical FOV on an ultrawide) pushes nearby
+// furniture away so it looks small and the player feels far taller than
+// 1.67 m. Smaller number = wider view.
+const FOCAL_LENGTH_MM = 15.5;
+
 export const Player = () => {
   const { camera } = useThree();
+  // Re-fit the lens whenever the window's shape changes
+  const lensAspect = useRef(0);
 
   const [ref, api] = useSphere(() => ({
     mass: 1,
     type: 'Dynamic',
     position: [-3, 0.5, 8],
-    args: [0.25], // Shrinking radius slightly to 0.25 (0.5 total width) helps clear doors
+    args: [RADIUS], // 0.5 m wide helps clear doors
     fixedRotation: true,
     // Eliminating friction and bounciness globally for this object
     material: { friction: 0, restitution: 0 },
@@ -36,8 +52,16 @@ export const Player = () => {
     usePlayerControls();
 
   useFrame(() => {
+    if (
+      camera instanceof THREE.PerspectiveCamera &&
+      camera.aspect !== lensAspect.current
+    ) {
+      lensAspect.current = camera.aspect;
+      camera.setFocalLength(FOCAL_LENGTH_MM);
+    }
+
     // 1. Position camera at player's "head"
-    camera.position.set(pos.current[0], pos.current[1] + 1.3, pos.current[2]);
+    camera.position.set(pos.current[0], pos.current[1] + EYE_OFFSET, pos.current[2]);
 
     // 2. Calculate movement direction
     const frontVector = new THREE.Vector3(
@@ -66,7 +90,7 @@ export const Player = () => {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     <mesh ref={ref as any}>
-      <sphereGeometry args={[0.25]} />
+      <sphereGeometry args={[RADIUS]} />
       <meshStandardMaterial color='hotpink' visible={false} />
     </mesh>
   );

@@ -2,7 +2,8 @@ import { useGLTF, Html } from '@react-three/drei';
 import { useTrimesh } from '@react-three/cannon';
 import { useMemo, useState, useRef, useEffect } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import { prepareModel } from '../utils/prepareModel';
 
 interface InteractableProps {
   url: string;
@@ -22,7 +23,12 @@ export const InteractableObject = ({
   interactionDistance = 3.5,
 }: InteractableProps) => {
   const { scene } = useGLTF(url);
-  const copiedScene = useMemo(() => scene.clone(), [scene]);
+  const gl = useThree((state) => state.gl);
+  const copiedScene = useMemo(() => {
+    const clone = scene.clone();
+    prepareModel(clone, gl.capabilities.getMaxAnisotropy());
+    return clone;
+  }, [scene, gl]);
   const [isHovered, setIsHovered] = useState(false);
   const meshRef = useRef<THREE.Group>(null);
 

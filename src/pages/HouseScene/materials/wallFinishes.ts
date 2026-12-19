@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import {
+  ORIGINAL_FINISH,
+  wallFinishes,
+  type WallFinish,
+} from '../data/wallMaterials';
+
+// Walls in house-finished.glb carry their own material named "wall-..."
+// (tools/rooms/house_walls.py). This module finds them, swaps their
+// material and remembers the choice in the browser.
+const WALL_PREFIX = 'wall-';
+const STORAGE_KEY = 'ufahouse.wallFinishes';
+
+const walls = new Map<string, THREE.Mesh>();
+
+// Lets the UI (wall usage panel) follow changes: bumped on every change
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => {
+  version += 1;
+  listeners.forEach((l) => l());
+};
+export const subscribeWalls = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+export const wallsVersion = () => version;
+const materials = new Map<string, THREE.Material>();
+const loader = new THREE.TextureLoader();
+
+const loadChoices = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+
+const saveChoice = (wall: string, finishId: string) => {
+  const choices = loadChoices();
+  if (finishId === ORIGINAL_FINISH) delete choices[wall];
+  else choices[wall] = finishId;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
+};
+
+// Textures use the walls' second UV map (metres), scaled to the real size.
+// glTF UVs expect unflipped images (flipY false), or they'd be upside down.
+const texture = (url: string, sizeM: [number, number], srgb: boolean) => {
+  const tex = loader.load(url);
+  tex.flipY = false;
+  tex.channel = 1;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1 / sizeM[0], 1 / sizeM[1]);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+};
+
+const buildMaterial = (finish: WallFinish) => {
+  const size = finish.sizeM ?? [1, 1];
+  return new THREE.MeshStandardMaterial({
+    name: `finish-${finish.id}`,
+    color: finish.color ?? '#ffffff',
+    roughness: finish.roughness ?? 0.9,
+    metalness: 0,
+    map: finish.map ? texture(finish.map, size, true) : null,
+    normalMap: finish.normalMap ? texture(finish.normalMap, size, false) : null,
+    roughnessMap: finish.roughnessMap
+      ? texture(finish.roughnessMap, size, false)
+      : null,
+  });
+};
+
+const materialFor = (finishId: string) => {
+  const finish = wallFinishes.find((f) => f.id === finishId);
+  if (!finish) return null;
+  let mat = materials.get(finishId);
+  if (!mat) {
+    mat = buildMaterial(finish);
+    materials.set(finishId, mat);
+  }
+  return mat;
+};
+
+const setFinish = (mesh: THREE.Mesh, finishId: string) => {
+  const original = mesh.userData.originalMaterial as THREE.Material;
+  mesh.material =
+    finishId === ORIGINAL_FINISH ? original : (materialFor(finishId) ?? original);
+  mesh.userData.finishId = finishId;
+};
+
+// Finds the walls once the house has loaded and re-applies saved choices.
+// Returns how many walls are known.
+export const registerWalls = (scene: THREE.Object3D) => {
+  const choices = loadChoices();
+  scene.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData.wallName) return;
+    const mat = mesh.material as THREE.Material;
+    if (Array.isArray(mesh.material) || !mat.name.startsWith(WALL_PREFIX)) return;
+    mesh.userData.wallName = mat.name;
+    mesh.userData.originalMaterial = mat;
+    walls.set(mat.name, mesh);
+    setFinish(mesh, choices[mat.name] ?? ORIGINAL_FINISH);
+  });
+  if (walls.size) changed();
+  return walls.size;
+};
+
+// Every wall mesh, for measuring areas (see wallUsage.ts)
+export const allWalls = () => [...walls.entries()];
+
+export const wallNameOf = (object: THREE.Object3D): string | null =>
+  (object.userData.wallName as string | undefined) ?? null;
+
+export const finishOf = (wall: string) =>
+  (walls.get(wall)?.userData.finishId as string | undefined) ?? ORIGINAL_FINISH;
+
+export const applyFinish = (wall: string, finishId: string) => {
+  const mesh = walls.get(wall);
+  if (!mesh) return;
+  setFinish(mesh, finishId);
+  saveChoice(wall, finishId);
+  changed();
+};
