@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
+import { setWallpaperDaylight } from '../materials/wallFinishes';
 import { Environment, Sky, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import type { LightingPreset } from '../data/lightingPresets';
@@ -9,6 +10,10 @@ const HOUSE_CENTER: [number, number, number] = [-7.5, 0, 4.5];
 const SHADOW_EXTENT = 16;
 
 export const SceneLighting = ({ lighting }: { lighting: LightingPreset }) => {
+  useLayoutEffect(() => {
+    setWallpaperDaylight(lighting.sky);
+  }, [lighting.sky]);
+
   const target = useMemo(() => {
     const obj = new THREE.Object3D();
     obj.position.set(...HOUSE_CENTER);

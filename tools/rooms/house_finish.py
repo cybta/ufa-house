@@ -196,7 +196,7 @@ def _retile_box(bm, me, uv, material, mesh_to_local, rot, box, tile_ceiling, roo
         key = room["floor"] if is_floor else room["walls"]
         f.material_index = slots[key]
         mesh_ops.uv_face(f, uv, local, n, room["origin"], room["repeat"],
-                         room.get("plank_axis", "x"))
+                         room.get("plank_axis", "x"), room.get("wall_joints"))
         changed += 1
     return changed
 

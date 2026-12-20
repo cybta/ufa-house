@@ -257,6 +257,7 @@ function HouseScene() {
               <PhysicsObject
                 key={`furn-${index}`}
                 url={model.model}
+                indoorReflections={model.name === "bathroomShower" && timeOfDay === "day"}
                 position={model.position}
                 rotation={model.rotation || [0, 0, 0]}
               />

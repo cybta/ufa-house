@@ -11,6 +11,12 @@ export const fixedModels: ThreeModel[] = [
     rotation: [0, Math.PI / 2, 0],
   },
   {
+    // Both flights and the upstairs return, built in house world coordinates.
+    name: 'stairRailing',
+    model: '/3dmodels/stair-railing.glb',
+    position: [0, 0, 0],
+  },
+  {
     name: 'land',
     model: '/3dmodels/land.glb',
     position: [-11, 0, 1],
@@ -44,6 +50,13 @@ export const fixedModels: ThreeModel[] = [
   },
 
   // Radiators
+  {
+    // Bottom centre, 1 m above the floor and 25 cm clear of the vanity.
+    name: 'Utility room towel radiator',
+    model: '/3dmodels/radiators/utility-heater.glb',
+    position: [-6.98, 1.6, 6.625],
+    rotation: [0, Math.PI / 2, 0],
+  },
   {
     name: 'entrance radiator',
     model: '/3dmodels/radiators/400.glb',

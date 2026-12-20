@@ -75,6 +75,8 @@ ROOMS = {
         "placement": ((-5.535, 0.6, 7.42), math.pi / 2),
         # The new file is turned 180 degrees from the published model
         "root_rotation_z": 180,
+        # Replaced by the walnut built-ins in furnitureModels.ts.
+        "delete_objects": ["toilet cabinet left", "toilet cabinet right", "toilet shelf", "washing machine"],
         # House floor/walls inside this box (cm, in the frame object's space)
         # get the room's tiles; margins reach a few cm into the walls
         "house": {"frame": "shower cabinet", "box": ((-145, 145), (-146, 146), (-1, 281)),
@@ -109,11 +111,17 @@ ROOMS = {
         # 'walls 2' duplicates the house's own walls (exactly coplanar), as its
         # name says. 'base' is a 30 cm slab under the floor: its top is the
         # house floor, and its bottom showed through the utility room ceiling.
-        "delete_objects": ["walls 2 needs to be deleted", "base"],
+        # The oak vanity is loaded separately by furnitureModels.ts.
+        "delete_objects": ["walls 2 needs to be deleted", "base", "sink", "sink cabinet"],
         # Walls run up to 2.80 m (3.28 m by the roof opening) under the sloped
         # ceiling; the ceiling itself is another material and keeps its paint
         "house": {"frame": "Body30", "box": ((-125, 125), (-82, 82), (-1, 330)),
                   "doors": [((38.9, 107.1), (77.4, 89.5), (-1, 211))],
+                  # Room-local cm: (wall axis, plane) -> vertical grout coordinate.
+                  "wall_joints": {
+                      ("y", -77.5): 122.0,  # Vanity: start at the left corner.
+                      ("x", -121.0): (-20.5 + 77.5) / 2,  # Shower back.
+                  },
                   "origin": (-120.0, -77.5, 0.0), "floor": "f2-wood", "walls": "f2-wall"},
         "shells": [
             {
@@ -123,6 +131,8 @@ ROOMS = {
                 # 70 mm partition: the shower-side face moves, the tray already
                 # runs underneath it
                 "move": [("y", -12.5, -20.5)],
+                # Centre the joint on the shower-facing 80 cm partition.
+                "wall_joints": {("y", -20.5): (-120.0 - 40.0) / 2},
                 "origin": (-120.0, -77.5, 0.0),
                 "walls": "f2-wall",
             },
@@ -227,7 +237,8 @@ def build_shell(cfg, spec, textures, materials, house_polys):
         if spec["object"] == "Body30":  # the tray's top sits 10 cm up
             is_floor = n.z > 0.9
         f.material_index = keys.index(floor_key) if is_floor else 0
-        mesh_ops.uv_face(f, uv, coords, n, spec["origin"], repeat, spec.get("plank_axis", "x"))
+        mesh_ops.uv_face(f, uv, coords, n, spec["origin"], repeat, spec.get("plank_axis", "x"),
+                         spec.get("wall_joints"))
     for f in bm.faces:
         f.smooth = False
     mesh_ops.report(bm, spec["object"])
@@ -275,6 +286,12 @@ def build_room(key, textures, house_polys):
     """Returns the room's house-retexturing spec (with its app transform)."""
     cfg = ROOMS[key]
     bpy.ops.wm.open_mainfile(filepath=cfg["blend"])
+    # The shared rain shower is placed by furnitureModels.ts in both rooms.
+    shower = bpy.data.objects.get("douche v3")
+    if shower:
+        for part in list(shower.children_recursive):
+            bpy.data.objects.remove(part, do_unlink=True)
+        bpy.data.objects.remove(shower, do_unlink=True)
     for name in cfg.get("delete_objects", []):
         bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
     materials = {}

@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useGLTF } from '@react-three/drei';
 import { useTrimesh } from '@react-three/cannon';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { useThree } from '@react-three/fiber';
 import { prepareModel } from '../utils/prepareModel';
 import { applySurfaces, type SurfaceId } from '../materials/surfaces';
@@ -14,6 +15,7 @@ interface PhysicsObjectProps {
   scale?: [number, number, number] | number;
   surfaces?: Record<string, SurfaceId>;
   nodeOffsets?: Record<string, [number, number, number]>;
+  indoorReflections?: boolean;
 }
 
 export const PhysicsObject = ({
@@ -23,6 +25,7 @@ export const PhysicsObject = ({
   scale = 1,
   surfaces,
   nodeOffsets,
+  indoorReflections = false,
 }: PhysicsObjectProps) => {
   const { scene } = useGLTF(url);
 
@@ -40,6 +43,37 @@ export const PhysicsObject = ({
     prepareModel(clone, gl.capabilities.getMaxAnisotropy());
     return clone;
   }, [scene, gl, surfaces, nodeOffsets]);
+
+  // The daytime sky alone gives polished chrome an almost uniform white
+  // reflection. Use a room with dark surfaces and bright window highlights.
+  useLayoutEffect(() => {
+    if (!indoorReflections) return;
+    const room = new RoomEnvironment();
+    const generator = new THREE.PMREMGenerator(gl);
+    const reflection = generator.fromScene(room);
+    room.dispose();
+    generator.dispose();
+
+    const restore: (() => void)[] = [];
+    copiedScene.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const original = child.material;
+      if (!(original instanceof THREE.MeshStandardMaterial) || original.metalness < 0.8) return;
+      const metal = original.clone();
+      metal.envMap = reflection.texture;
+      metal.envMapIntensity = 0.42;
+      metal.roughness = Math.min(metal.roughness, 0.24);
+      child.material = metal;
+      restore.push(() => {
+        child.material = original;
+        metal.dispose();
+      });
+    });
+    return () => {
+      restore.forEach((reset) => reset());
+      reflection.dispose();
+    };
+  }, [copiedScene, gl, indoorReflections]);
 
   const { vertices, indices } = useMemo(() => {
     const combinedVertices: number[] = [];

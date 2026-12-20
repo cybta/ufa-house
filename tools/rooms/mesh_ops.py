@@ -208,7 +208,7 @@ def world_uvs(bm, origin, repeat, plank_axis="x"):
         uv_face(f, uv, [v.co for v in f.verts], f.normal, origin, repeat, plank_axis)
 
 
-def uv_face(f, uv, coords, normal, origin, repeat, plank_axis="x"):
+def uv_face(f, uv, coords, normal, origin, repeat, plank_axis="x", wall_joints=None):
     """UVs for one face from its vertex coords in room space (see world_uvs).
 
     coords/normal are given separately so faces of another mesh (the house)
@@ -217,6 +217,15 @@ def uv_face(f, uv, coords, normal, origin, repeat, plank_axis="x"):
     rw, rh = repeat
     ox, oy, oz = origin
     ax = max(range(3), key=lambda k: abs(normal[k]))
+    # Move only the horizontal texture origin on the specified wall plane.
+    if wall_joints and ax != 2:
+        for (axis, plane), joint in wall_joints.items():
+            if axis == "xy"[ax] and all(abs(p[ax] - plane) < 0.01 for p in coords):
+                if ax == 0:
+                    oy = joint
+                else:
+                    ox = joint
+                break
     for loop, co in zip(f.loops, coords):
         x, y, z = co.x - ox, co.y - oy, co.z - oz
         if ax == 2:

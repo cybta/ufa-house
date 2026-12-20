@@ -64,10 +64,49 @@ export const furnitureModels: ThreeModel[] = [
     rotation: [0, Math.PI / 2, 0],
   },
   {
+    name: 'utilityToiletCabinet',
+    model: '/3dmodels/toilet-cabinet.glb',
+    position: [-5.27, 1.6, 6.021],
+    rotation: [0, 0, 0],
+  },
+  {
+    name: 'utilityLaundryTower',
+    model: '/3dmodels/laundry-tower.glb',
+    position: [-4.151, 0.6, 8.51],
+    rotation: [0, -Math.PI / 2, 0],
+  },
+  {
+    // West wall. The origin is the countertop's back centre, 88 cm above
+    // the floor. Left edge sits 50 cm from the window wall (z = 8.85).
+    name: 'utilityVanity',
+    model: '/3dmodels/utility-vanity.glb',
+    position: [-6.979, 1.48, 7.745],
+    rotation: [0, Math.PI / 2, 0],
+  },
+  {
+    name: 'utilityShower',
+    model: '/3dmodels/rain-shower.glb',
+    position: [-4.47, 1.62, 8.019],
+    rotation: [0, Math.PI, 0],
+  },
+  {
+    name: 'bathroomShower',
+    model: '/3dmodels/rain-shower-chrome.glb',
+    position: [-5.699, 4.62, 6.17],
+    rotation: [0, Math.PI / 2, 0],
+  },
+  {
     name: 'bathroom-f2',
     model: '/3dmodels/bathroom-f2.glb',
     position: [-4.925, 3.6, 5.32],
     rotation: [0, Math.PI / 2, 0],
+  },
+  {
+    // Back centre of the 80 cm top, aligned with the existing mirror.
+    name: 'bathroomVanity',
+    model: '/3dmodels/bathroom-vanity.glb',
+    position: [-4.151, 4.48, 4.52],
+    rotation: [0, -Math.PI / 2, 0],
   },
   {
     // Office (F2): x -6.85..-4.15, z 6.65..8.85, floor 3.6. The ceiling

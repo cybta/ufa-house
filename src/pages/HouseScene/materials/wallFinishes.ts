@@ -27,6 +27,12 @@ export const subscribeWalls = (listener: () => void) => {
 export const wallsVersion = () => version;
 const materials = new Map<string, THREE.Material>();
 const loader = new THREE.TextureLoader();
+const WALLPAPER_SCALE = 0.75;
+const wallpaperDaylight = new THREE.Uniform(true);
+
+export const setWallpaperDaylight = (day: boolean) => {
+  wallpaperDaylight.value = day;
+};
 
 const loadChoices = (): Record<string, string> => {
   try {
@@ -43,14 +49,14 @@ const saveChoice = (wall: string, finishId: string) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
 };
 
-// Textures use the walls' second UV map (metres), scaled to the real size.
+// The second UV map is in metres. Scale each tile, including its normal map.
 // glTF UVs expect unflipped images (flipY false), or they'd be upside down.
 const texture = (url: string, sizeM: [number, number], srgb: boolean) => {
   const tex = loader.load(url);
   tex.flipY = false;
   tex.channel = 1;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1 / sizeM[0], 1 / sizeM[1]);
+  tex.repeat.set(1 / (sizeM[0] * WALLPAPER_SCALE), 1 / (sizeM[1] * WALLPAPER_SCALE));
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.anisotropy = 8;
   return tex;
@@ -58,7 +64,7 @@ const texture = (url: string, sizeM: [number, number], srgb: boolean) => {
 
 const buildMaterial = (finish: WallFinish) => {
   const size = finish.sizeM ?? [1, 1];
-  return new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     name: `finish-${finish.id}`,
     color: finish.color ?? '#ffffff',
     roughness: finish.roughness ?? 0.9,
@@ -69,6 +75,22 @@ const buildMaterial = (finish: WallFinish) => {
       ? texture(finish.roughnessMap, size, false)
       : null,
   });
+  if (finish.map) {
+    // Approximate the inverse of AgX for the pale wallpaper swatches.
+    // Keep a contribution from the lit surface for shadows and woven detail.
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.wallpaperDaylight = wallpaperDaylight;
+      shader.fragmentShader = 'uniform bool wallpaperDaylight;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `if (wallpaperDaylight) {
+          vec3 paper = 3.3 * pow(diffuseColor.rgb, vec3(2.8));
+          outgoingLight = paper + 0.6 * outgoingLight;
+        }
+        #include <opaque_fragment>`,
+      );
+    };
+  }
+  return material;
 };
 
 const materialFor = (finishId: string) => {
