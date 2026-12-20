@@ -1,0 +1,60 @@
+.house-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  background: #302721;
+  color: #e2b79a;
+  transition: opacity 450ms ease, visibility 0s 450ms;
+}
+
+.house-loading[data-ready="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.house-loading h1 {
+  font: 400 clamp(36px, 6vw, 52px)/1.1 Georgia, serif;
+  letter-spacing: 0.035em;
+  color: #fff4e5;
+}
+
+.house-loading p {
+  font-size: 14px;
+  color: #e6d7c9;
+}
+
+.house-loading span {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.house-loading-line {
+  width: min(250px, 70vw);
+  margin-top: 12px;
+  height: 2px;
+  background: #655248;
+  overflow: hidden;
+}
+
+.house-loading-line::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: currentColor;
+  animation: house-progress 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes house-progress {
+  to { transform: translateX(150%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .house-loading { transition: none; }
+  .house-loading-line::after { animation: none; width: 100%; }
+}

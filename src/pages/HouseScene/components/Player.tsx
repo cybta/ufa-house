@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useEffect, useRef, useState } from 'react';
 import { useSphere } from '@react-three/cannon';
 import { useThree, useFrame } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
 
 const SPEED = 5; // Reduced slightly for better control through narrow doors
 
@@ -20,7 +21,7 @@ const EYE_OFFSET = PLAYER_HEIGHT - EYES_BELOW_TOP - RADIUS; // above the sphere'
 // 1.67 m. Smaller number = wider view.
 const FOCAL_LENGTH_MM = 15.5;
 
-export const Player = ({ touring = false }: { touring?: boolean }) => {
+export const Player = ({ touring = false, onReady }: { touring?: boolean; onReady?: () => void }) => {
   const { camera } = useThree();
   // Re-fit the lens whenever the window's shape changes
   const lensAspect = useRef(0);
@@ -42,14 +43,15 @@ export const Player = ({ touring = false }: { touring?: boolean }) => {
     [api.velocity]
   );
 
-  const pos = useRef([0, 0, 0]);
+  const pos = useRef<number[] | null>(null);
+  const loadedFrame = useRef<number | null>(null);
   useEffect(
     () => api.position.subscribe((p) => (pos.current = p)),
     [api.position]
   );
 
   const { moveForward, moveBackward, moveLeft, moveRight } =
-    usePlayerControls();
+    usePlayerControls(!onReady);
 
   useFrame(() => {
     if (touring) {
@@ -66,7 +68,18 @@ export const Player = ({ touring = false }: { touring?: boolean }) => {
     }
 
     // 1. Position camera at player's "head"
+    if (!pos.current) return;
     camera.position.set(pos.current[0], pos.current[1] + EYE_OFFSET, pos.current[2]);
+
+    // Suspense handles the models. Floor and wall maps can still start loading
+    // on mount. Render a complete frame at the physics position before revealing it.
+    if (onReady) {
+      const { active, total, errors } = useProgress.getState();
+      if (active || errors.length) loadedFrame.current = null;
+      else if (loadedFrame.current === total) onReady();
+      else loadedFrame.current = total;
+      return;
+    }
 
     // 2. Calculate movement direction
     const frontVector = new THREE.Vector3(
@@ -101,7 +114,7 @@ export const Player = ({ touring = false }: { touring?: boolean }) => {
   );
 };
 
-function usePlayerControls() {
+function usePlayerControls(enabled: boolean) {
   const [actions, setActions] = useState({
     moveForward: false,
     moveBackward: false,
@@ -111,6 +124,7 @@ function usePlayerControls() {
   });
 
   useEffect(() => {
+    if (!enabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyW')
         setActions((prev) => ({ ...prev, moveForward: true }));
@@ -141,7 +155,7 @@ function usePlayerControls() {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('keyup', handleKeyUp);
     };
-  }, []);
+  }, [enabled]);
 
   return actions;
 }

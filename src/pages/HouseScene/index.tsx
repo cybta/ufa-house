@@ -1,5 +1,5 @@
 // src/HouseScene.tsx
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/cannon";
 import { PointerLockControls } from "@react-three/drei";
@@ -7,6 +7,7 @@ import { PointerLockControls } from "@react-three/drei";
 import { PhysicsObject } from "./components/3DObject";
 import { ToolConsole, type Tool } from "./components/ToolConsole";
 import { Player } from "./components/Player";
+import { LoadingScreen, SceneBoundary } from "./components/LoadingScreen";
 import { VanityMirror } from "./components/VanityMirror";
 import { EntranceWall, type EntranceFinish } from "./components/EntranceWall";
 import { HouseTour, type TourMode } from "./components/HouseTour";
@@ -41,6 +42,7 @@ import {
 // import { Debug } from '@react-three/cannon'; // Import this
 
 function HouseScene() {
+  const [ready, setReady] = useState(false);
   const [isFurnitureHidden, setFurnitureHidden] = useState(false);
   const [showOverlay, setShowOverlay] = useState(false);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
@@ -139,6 +141,7 @@ function HouseScene() {
       event.code === `Key${letter.toUpperCase()}`;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!ready) return;
       if (event.altKey && (event.code === "Backquote" || event.key === "`")) {
         event.preventDefault();
         if (!event.repeat && !tourMode && !showOverlay) {
@@ -177,14 +180,14 @@ function HouseScene() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [setFloorTone, tourMode, startTour, finishTour, tool, consoleOpen, showOverlay]);
+  }, [ready, setFloorTone, tourMode, startTour, finishTour, tool, consoleOpen, showOverlay]);
 
   return (
     <div style={{ width: "100vw", height: "100vh", overflow: "hidden", position: "relative" }}>
       {consoleOpen && (
         <ToolConsole onSelect={selectTool} onClose={() => setConsoleOpen(false)} />
       )}
-      <div hidden={!!tourMode}>
+      <div hidden={!ready || !!tourMode}>
         <div style={{ position: "absolute", zIndex: 10, top: "1rem", right: "1rem",
           display: "grid", gap: "0.5rem", justifyItems: "end" }}>
           {tool === "wallpapers" && (
@@ -280,6 +283,8 @@ function HouseScene() {
           {tourMode === "record" ? "● Recording · Stop & save" : "End tour"} (Esc)
         </button>
       )}
+      <SceneBoundary>
+      <LoadingScreen ready={ready} />
       <Canvas
         id="house-view"
         shadows
@@ -297,6 +302,7 @@ function HouseScene() {
         }}
         onCreated={({ gl }) => setCanvasEl(gl.domElement)}
       >
+        <Suspense fallback={null}>
         {/* Daylight preset in data/lightingPresets.ts; the "sun" tool replaces it with the real sun */}
         <SceneLighting lighting={lighting} wholePlot={realSun} />
         <OpenSpaceLights on={lightsOn} />
@@ -313,7 +319,7 @@ function HouseScene() {
             contactEquationRelaxation: 2,
           }}
         >
-          <Player touring={!!tourMode} />
+          <Player touring={!!tourMode} onReady={ready ? undefined : () => setReady(true)} />
 
           {fixedModels.map((model, index) => (
             <PhysicsObject
@@ -375,7 +381,9 @@ function HouseScene() {
         {isMeasuring && <MeasureTool onReading={setMeasureReading} />}
 
         <PostEffects lighting={lighting} />
+        </Suspense>
       </Canvas>
+      </SceneBoundary>
     </div>
   );
 }
