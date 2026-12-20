@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useGLTF } from '@react-three/drei';
-import { useTrimesh } from '@react-three/cannon';
+import { useCompoundBody, useTrimesh } from '@react-three/cannon';
+import type { ThreeModel } from '../../../types';
 import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -16,6 +16,7 @@ interface PhysicsObjectProps {
   surfaces?: Record<string, SurfaceId>;
   nodeOffsets?: Record<string, [number, number, number]>;
   indoorReflections?: boolean;
+  collisionBoxes?: ThreeModel['collisionBoxes'];
 }
 
 export const PhysicsObject = ({
@@ -26,6 +27,7 @@ export const PhysicsObject = ({
   surfaces,
   nodeOffsets,
   indoorReflections = false,
+  collisionBoxes,
 }: PhysicsObjectProps) => {
   const { scene } = useGLTF(url);
 
@@ -75,6 +77,31 @@ export const PhysicsObject = ({
     };
   }, [copiedScene, gl, indoorReflections]);
 
+  return (
+    <group>
+      <primitive object={copiedScene} position={position} rotation={rotation} scale={scale} />
+      {collisionBoxes ? (
+        <BoxBody boxes={collisionBoxes} position={position} rotation={rotation} />
+      ) : (
+        <MeshBody copiedScene={copiedScene} position={position} rotation={rotation} />
+      )}
+    </group>
+  );
+};
+
+type Placement = Required<Pick<PhysicsObjectProps, 'position' | 'rotation'>>;
+
+function BoxBody({ boxes, position, rotation }: Placement & {
+  boxes: NonNullable<ThreeModel['collisionBoxes']>;
+}) {
+  const [ref] = useCompoundBody<THREE.Group>(() => ({
+    type: 'Static', position, rotation,
+    shapes: boxes.map(box => ({ ...box, type: 'Box' as const })),
+  }));
+  return <group ref={ref} />;
+}
+
+function MeshBody({ copiedScene, position, rotation }: Placement & { copiedScene: THREE.Group }) {
   const { vertices, indices } = useMemo(() => {
     const combinedVertices: number[] = [];
     const combinedIndices: number[] = [];
@@ -85,6 +112,8 @@ export const PhysicsObject = ({
     copiedScene.updateMatrixWorld();
 
     copiedScene.traverse((child) => {
+      // glTF node extras keep fine decorative geometry out of Cannon's Int16 indices.
+      if (child.userData.visualOnly) return;
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         const geometry = mesh.geometry.index
@@ -116,7 +145,7 @@ export const PhysicsObject = ({
     };
   }, [copiedScene]);
 
-  const [physicsRef] = useTrimesh(() => ({
+  const [physicsRef] = useTrimesh<THREE.Mesh>(() => ({
     args: [vertices as unknown as number[], indices as unknown as number[]],
     mass: 0,
     type: 'Static',
@@ -124,18 +153,5 @@ export const PhysicsObject = ({
     rotation,
   }));
 
-  return (
-    <group>
-      {/* Visual Model */}
-      <primitive
-        object={copiedScene}
-        position={position}
-        rotation={rotation}
-        scale={scale}
-      />
-
-      {/* Invisible Physics Debug Mesh (Optional) */}
-      <mesh ref={physicsRef as any} visible={false} />
-    </group>
-  );
-};
+  return <mesh ref={physicsRef} visible={false} />;
+}

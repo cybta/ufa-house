@@ -13,15 +13,29 @@ function tvChair(name: string, x: number, z: number): ThreeModel {
 export const furnitureModels: ThreeModel[] = [
   {
     name: 'entrance',
-    model: '/3dmodels/entrance.glb',
-    position: [-4.99, 0.6, 5],
-    rotation: [0, Math.PI / 2, 0],
+    // Left when entering. Back at z=5.90, pulls flush with the door reveal at 5.30.
+    model: '/3dmodels/entry-wardrobe.glb',
+    position: [-4.99, 0.6, 5.9],
+    rotation: [0, Math.PI, 0],
+    collisionBoxes: [
+      { position: [-.42, .24, .285], args: [.84, .48, .57] },
+      { position: [.42, 1.4, .284], args: [.84, 2.8, .568] },
+    ],
   },
   {
     // From ref/Models/kitchen/Kitchen - revised.blend (tools/furniture/kitchen.py).
     // Same CAD assembly and origin as the old kitchen.glb, so same placement.
     name: 'kitchen',
     model: '/3dmodels/kitchen-revised.glb',
+    surfaces: { 'Warm greige lacquer': 'kitchenBeige' },
+    // Local centres and dimensions in metres. The fridge starts at vertex
+    // 78,284 in the CAD mesh, beyond Cannon's signed 16-bit triangle indices.
+    collisionBoxes: [
+      { position: [1.428, .95, .625], args: [.704, 1.9, .7] }, // fridge
+      { position: [-1.175, 1.2, -.94], args: [1.25, 2.4, .62] }, // tall bank
+      { position: [.625, .45, -.94], args: [2.35, .9, .62] }, // hob
+      { position: [1.49, .45, -.19], args: [.62, .9, .88] }, // sink
+    ],
     position: [-5.4, 0.6, 1.95],
     rotation: [0, -Math.PI / 2, 0],
   },
@@ -32,6 +46,13 @@ export const furnitureModels: ThreeModel[] = [
     // chaise at the north end (towards the windows).
     name: 'livingSofa',
     model: '/3dmodels/living/sectional.glb',
+    position: [-10.39, 0.6, 1.50],
+    rotation: [0, Math.PI / 2, 0],
+  },
+  {
+    // Authored in sectional coordinates, including the terrace blind and dining vase.
+    name: 'livingAccents',
+    model: '/3dmodels/living/accents.glb',
     position: [-10.39, 0.6, 1.50],
     rotation: [0, Math.PI / 2, 0],
   },
@@ -55,6 +76,24 @@ export const furnitureModels: ThreeModel[] = [
     rotation: [0, 0, 0],
   },
   tvChair('livingTvChairWest', -8.5, 0.8),
+  // Guest room, centred on the 275 cm wall between x -10.85 and -8.10.
+  // The wall has a recess for the existing switch. Move bed and bedding together.
+  ...['wall', 'bed', 'bedding'].map((part): ThreeModel => ({
+    name: `guestBedroom-${part}`,
+    model: `/3dmodels/guest/${part}.glb`,
+    position: [-9.475, 0.6, 6.15],
+    rotation: [0, 0, 0],
+  })),
+  {
+    // Left on entry, 2 cm off the window wall. The pulls face the bed.
+    name: 'guestBedroom-closet',
+    model: '/3dmodels/guest/closet.glb',
+    position: [-7.102, 0.6, 8.03],
+    rotation: [0, -Math.PI / 2, 0],
+    collisionBoxes: [
+      { position: [0, 1.2, .30], args: [1.6, 2.4, .60] },
+    ],
+  },
   {
     name: 'utilityRoom',
     model: '/3dmodels/utility-room.glb',

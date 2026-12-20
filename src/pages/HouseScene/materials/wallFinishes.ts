@@ -9,6 +9,11 @@ import {
 // (tools/rooms/house_walls.py). This module finds them, swaps their
 // material and remembers the choice in the browser.
 const WALL_PREFIX = 'wall-';
+// The north and south plaster runs continue into the open dining area.
+const livingPlaster = new Set([
+  'wall-f1-x+1085--17', 'wall-f1-y-15--67', 'wall-f1-y+375--91',
+  'wall-f1-x-835-0', 'wall-f1-x+975-0',
+]);
 const STORAGE_KEY = 'ufahouse.wallFinishes';
 
 const walls = new Map<string, THREE.Mesh>();
@@ -121,7 +126,13 @@ export const registerWalls = (scene: THREE.Object3D) => {
     const mat = mesh.material as THREE.Material;
     if (Array.isArray(mesh.material) || !mat.name.startsWith(WALL_PREFIX)) return;
     mesh.userData.wallName = mat.name;
-    mesh.userData.originalMaterial = mat;
+    if (livingPlaster.has(mat.name) && mat instanceof THREE.MeshStandardMaterial) {
+      const plaster = mat.clone();
+      plaster.color.set('#ffe2c3');
+      mesh.userData.originalMaterial = plaster;
+    } else {
+      mesh.userData.originalMaterial = mat;
+    }
     walls.set(mat.name, mesh);
     setFinish(mesh, choices[mat.name] ?? ORIGINAL_FINISH);
   });

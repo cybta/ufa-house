@@ -20,7 +20,7 @@ const EYE_OFFSET = PLAYER_HEIGHT - EYES_BELOW_TOP - RADIUS; // above the sphere'
 // 1.67 m. Smaller number = wider view.
 const FOCAL_LENGTH_MM = 15.5;
 
-export const Player = () => {
+export const Player = ({ touring = false }: { touring?: boolean }) => {
   const { camera } = useThree();
   // Re-fit the lens whenever the window's shape changes
   const lensAspect = useRef(0);
@@ -52,6 +52,11 @@ export const Player = () => {
     usePlayerControls();
 
   useFrame(() => {
+    if (touring) {
+      api.velocity.set(0, velocity.current[1], 0);
+      lensAspect.current = 0;
+      return;
+    }
     if (
       camera instanceof THREE.PerspectiveCamera &&
       camera.aspect !== lensAspect.current

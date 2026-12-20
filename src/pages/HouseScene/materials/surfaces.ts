@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Realistic surfaces swapped onto GLB materials by name when a model loads
 // (see ThreeModel.surfaces). Materials are built once and shared.
-export type SurfaceId = 'gardenGround';
+export type SurfaceId = 'gardenGround' | 'kitchenBeige';
 
 const loader = new THREE.TextureLoader();
 
@@ -21,6 +21,13 @@ const GARDEN_SIZE: [number, number] = [32.4, 39];
 const GROUND_TILE_M = 2;
 
 const factories: Record<SurfaceId, () => THREE.Material> = {
+  // Warm the sand finish to compensate for the cool daylight and AgX desaturation.
+  kitchenBeige: () => new THREE.MeshStandardMaterial({
+    name: 'Sand beige lacquer',
+    color: '#ffe0b9',
+    roughness: 0.53,
+    side: THREE.DoubleSide,
+  }),
   gardenGround: () => {
     const repeat: [number, number] = [
       GARDEN_SIZE[0] / GROUND_TILE_M,

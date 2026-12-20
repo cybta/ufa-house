@@ -56,7 +56,8 @@ tex.location=(-500,300)
 tree.links.new(tex.outputs[0],tree.nodes.get('Principled BSDF').inputs['Base Color'])
 black=mat('Black bronze',(.016,.011,.008),.29,.62)
 shadow=mat('Shadow gap',(.009,.005,.003))
-olive=mat('Pale olive lacquer',(.458,.526,.266),.38)
+# Convert #A65D40 from sRGB to linear RGB.
+lacquer=mat('Dusty terracotta lacquer',tuple(((c/255+.055)/1.055)**2.4 for c in (166,93,64)),.55)
 screen=mat('Smoked OLED',(.006,.007,.008),.145,.24)
 glass=mat('Low iron glass',(.22,.32,.3),.12,.08,.105)
 edge=mat('Polished edge',(.09,.17,.13),.2,.15,.57)
@@ -137,6 +138,8 @@ for z in levels[1:]:
     box('Glass shelf',L+.018,A-.018,.016,.276,z-.009,z,glass)
     box('Shelf lipping',L+.018,A-.018,.276,.278,z-.009,z,edge)
 box('LED diffuser',L+.026,A-.026,.145,.154,H-.022,H-.018,led)
+for z in levels[1:]:
+    box('Recessed shelf LED',L+.026,A-.026,.038,.049,z-.014,z-.009,led)
 closet=collection=group('02  Full height cupboard  |  32 cm')
 low,high=H/2-.19,H/2+.19
 for j,(bottom,cap) in enumerate([(0,low-.018),(high+.018,H)]):
@@ -157,7 +160,7 @@ box('Drawer case',L+.019,B-.019,0,.398,base+.019,top-.019,shadow)
 step=(B-L-.038)/3
 for i in range(3):
     x=L+.019+i*step
-    box('Push open front %s'%(i+1),x+.0018,x+step-.0018,.398,.42,base+.022,top-.022,olive,.002)
+    box('Push open front %s'%(i+1),x+.0018,x+step-.0018,.398,.42,base+.022,top-.022,lacquer,.002)
 collection=group('04  Bridge and television')
 box('Walnut header',A,B,0,.263,H-.057,H)
 shelf=H-.865
@@ -288,8 +291,13 @@ wash('Console glow',L,B,0,base,.001,36,6,
      lambda x,z:.39*min(1,(x-L)/.18,(B-x)/.18)*(.72+.28*z/base))
 wash('Niche glow',B+.018,R-.018,low,high,.015,8,12,
      lambda x,z:.29*math.exp(-((high-z)/.22)**2))
+for bottom, cap in zip(levels, levels[1:]+[H]):
+    wash('Display light',L+.018,A-.018,bottom,cap-.01,.015,8,18,
+         lambda x,z:.53*math.exp(-(cap-z)/.105)*min(1,(x-L)/.055,(A-x)/.055))
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.export_scene.gltf(filepath=str(glb),export_apply=True,export_image_format='JPEG',export_jpeg_quality=92)
+if '--glb-only' in __import__('sys').argv:
+    raise SystemExit(0)
 collection=group('Studio lighting')
 def aim(obj,target):
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()

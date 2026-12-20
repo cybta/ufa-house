@@ -1,11 +1,15 @@
 // src/HouseScene.tsx
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/cannon";
 import { PointerLockControls } from "@react-three/drei";
 
 import { PhysicsObject } from "./components/3DObject";
+import { ToolConsole, type Tool } from "./components/ToolConsole";
 import { Player } from "./components/Player";
+import { VanityMirror } from "./components/VanityMirror";
+import { HouseTour, type TourMode } from "./components/HouseTour";
+import { recordingSize, tourSeconds } from "./data/tour";
 import { InteractableObject } from "./components/InteractableModel";
 import InterActionPopup from "./components/popups";
 import { GlowStrip } from "./components/GlowStrip";
@@ -35,6 +39,8 @@ function HouseScene() {
   const [showOverlay, setShowOverlay] = useState(false);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
   const [isMeasuring, setMeasuring] = useState(false);
   const [showWallUsage, setShowWallUsage] = useState(false);
   const [measureReading, setMeasureReading] = useState<MeasureReading>({
@@ -51,6 +57,42 @@ function HouseScene() {
   const [aimedWall, setAimedWall] = useState<string | null>(null);
   const [menuWall, setMenuWall] = useState<string | null>(null);
   const lighting = lightingPresets[timeOfDay];
+  const [tourMode, setTourMode] = useState<TourMode | null>(null);
+  const recording = tourMode === "record";
+  const [previewScale, setPreviewScale] = useState(1);
+  useEffect(() => {
+    if (!recording) return;
+    const fit = () => setPreviewScale(Math.min(
+      window.innerWidth / recordingSize.width, window.innerHeight / recordingSize.height
+    ));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [recording]);
+  const [tourError, setTourError] = useState("");
+  const [video, setVideo] = useState<Blob | null>(null);
+  const finishTour = useCallback(() => setTourMode(null), []);
+  const tourFailed = useCallback((message: string) => {
+    setTourError(message);
+    setTourMode(null);
+  }, []);
+  const startTour = useCallback((mode: TourMode) => {
+    if (!canvasEl || menuWall || showOverlay) return;
+    document.exitPointerLock();
+    setTourError("");
+    setMeasuring(false);
+    setShowWallUsage(false);
+    setTourMode(mode);
+  }, [canvasEl, menuWall, showOverlay]);
+
+  const selectTool = (next: Tool | null) => {
+    setTool(next);
+    setConsoleOpen(false);
+    setMeasuring(false);
+    setShowWallUsage(false);
+    setMenuWall(null);
+    setAimedWall(null);
+  };
 
   const toggleTimeOfDay = () =>
     setTimeOfDay((prev) => (prev === "day" ? "night" : "day"));
@@ -78,19 +120,35 @@ function HouseScene() {
       event.code === `Key${letter.toUpperCase()}`;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && (event.code === "Backquote" || event.key === "`")) {
+        event.preventDefault();
+        if (!event.repeat && !tourMode && !showOverlay) {
+          document.exitPointerLock();
+          setMenuWall(null);
+          setConsoleOpen(true);
+        }
+        return;
+      }
+      if (consoleOpen || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (tourMode) {
+        if (event.key === "Escape" || isKey(event, "v") || isKey(event, "r")) finishTour();
+        return;
+      }
+      if (tool === "video" && isKey(event, "v")) startTour("preview");
+      if (tool === "video" && isKey(event, "r")) startTour("record");
       if (isKey(event, "h")) {
         setFurnitureHidden((prev) => !prev);
       }
       if (isKey(event, "t") || isKey(event, "n")) {
         setTimeOfDay((prev) => (prev === "day" ? "night" : "day"));
       }
-      if (isKey(event, "m")) {
+      if (tool === "measure" && isKey(event, "m")) {
         setMeasuring((prev) => !prev);
       }
-      if (isKey(event, "l")) {
+      if (tool === "wallpapers" && isKey(event, "l")) {
         setShowWallUsage((prev) => !prev);
       }
-      if (isKey(event, "f")) {
+      if (tool === "wallpapers" && isKey(event, "f")) {
         setFloorTone((prev) => (prev === "dark" ? "light" : "dark"));
       }
     };
@@ -99,77 +157,59 @@ function HouseScene() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [setFloorTone]);
+  }, [setFloorTone, tourMode, startTour, finishTour, tool, consoleOpen, showOverlay]);
 
   return (
-    <div style={{ width: "100vw", height: "100vh" }}>
-      <button
-        onClick={toggleTimeOfDay}
-        style={{
-          position: "absolute",
-          zIndex: 10,
-          top: "1rem",
-          right: "1rem",
-          padding: "0.5rem 1rem",
-          borderRadius: "8px",
-          background: timeOfDay === "day" ? "#1e2a4a" : "#fff4d6",
-          color: timeOfDay === "day" ? "white" : "#1e2a4a",
-          cursor: "pointer",
-        }}
-      >
-        {timeOfDay === "day" ? "🌙 Night (T)" : "☀️ Day (T)"}
-      </button>
-      <button
-        onClick={toggleFloorTone}
-        style={{
-          position: "absolute",
-          zIndex: 10,
-          top: "3.75rem",
-          right: "1rem",
-          padding: "0.5rem 1rem",
-          borderRadius: "8px",
-          background: floorTone === "dark" ? "#a8764f" : "#4a2c1d",
-          color: "white",
-          cursor: "pointer",
-        }}
-      >
-        {floorTone === "dark" ? "Light floor (F)" : "Dark floor (F)"}
-      </button>
-      <button
-        onClick={() => setMeasuring((prev) => !prev)}
-        style={{
-          position: "absolute",
-          zIndex: 10,
-          top: "6.5rem",
-          right: "1rem",
-          padding: "0.5rem 1rem",
-          borderRadius: "8px",
-          background: isMeasuring ? "#ffcc00" : "#2b2b2b",
-          color: isMeasuring ? "#1e1e1e" : "white",
-          cursor: "pointer",
-        }}
-      >
-        {isMeasuring ? "📏 Stop measuring (M)" : "📏 Measure (M)"}
-      </button>
-      <button
-        onClick={() => setShowWallUsage((prev) => !prev)}
-        style={{
-          position: "absolute",
-          zIndex: 10,
-          top: "9.25rem",
-          right: "1rem",
-          padding: "0.5rem 1rem",
-          borderRadius: "8px",
-          background: showWallUsage ? "#e8e2d6" : "#2b2b2b",
-          color: showWallUsage ? "#1e1e1e" : "white",
-          cursor: "pointer",
-        }}
-      >
-        🧮 Wall materials (L)
-      </button>
-      {aimedWall && !menuWall && !isMeasuring && !showOverlay && (
-        <div style={wallHintStyle}>Press [E] to change this wall</div>
+    <div style={{ width: "100vw", height: "100vh", overflow: "hidden", position: "relative" }}>
+      {consoleOpen && (
+        <ToolConsole onSelect={selectTool} onClose={() => setConsoleOpen(false)} />
       )}
+      <div hidden={!!tourMode}>
+        <div style={{ position: "absolute", zIndex: 10, top: "1rem", right: "1rem",
+          display: "grid", gap: "0.5rem", justifyItems: "end" }}>
+          <button onClick={toggleTimeOfDay} style={{
+            ...tourButtonStyle,
+            background: timeOfDay === "day" ? "#1e2a4a" : "#fff4d6",
+            color: timeOfDay === "day" ? "white" : "#1e2a4a",
+          }}>
+            {timeOfDay === "day" ? "🌙 Night (T)" : "☀️ Day (T)"}
+          </button>
+          {tool === "wallpapers" && (
+            <>
+              <button style={tourButtonStyle} onClick={toggleFloorTone}>
+                {floorTone === "dark" ? "Light floor (F)" : "Dark floor (F)"}
+              </button>
+              <button style={tourButtonStyle} aria-pressed={showWallUsage}
+                onClick={() => setShowWallUsage(prev => !prev)}>
+                {showWallUsage ? "Hide wall materials (L)" : "Wall materials (L)"}
+              </button>
+              <span style={{ ...tourButtonStyle, cursor: "default" }}>Aim at a wall and press E</span>
+            </>
+          )}
+          {tool === "measure" && (
+            <button style={tourButtonStyle} aria-pressed={isMeasuring}
+              onClick={() => setMeasuring(prev => !prev)}>
+              {isMeasuring ? "Stop measuring (M)" : "Measure (M)"}
+            </button>
+          )}
+          {tool && <button style={tourButtonStyle} onClick={() => selectTool(null)}>Hide tools</button>}
+        </div>
+        {/* Keep the download mounted so reopening video never downloads it again. */}
+        <div hidden={tool !== "video"}>
+          <div style={tourPanelStyle}>
+            <button style={tourButtonStyle} onClick={() => startTour("preview")}>
+              Tour · {tourSeconds}s (V)
+            </button>
+            <button style={tourButtonStyle} onClick={() => startTour("record")}>
+              Record 1080p (R)
+            </button>
+            {video && <VideoDownload video={video} />}
+            {tourError && <span role="alert" style={tourButtonStyle}>{tourError}</span>}
+          </div>
+        </div>
+        {tool === "wallpapers" && aimedWall && !menuWall && !showOverlay && (
+          <div style={wallHintStyle}>Press [E] to change this wall</div>
+        )}
       {menuWall && (
         <WallMaterialMenu
           wall={menuWall}
@@ -201,10 +241,23 @@ function HouseScene() {
           />
         </div>
       )}
+      </div>
+      {tourMode && (
+        <button style={{ ...tourButtonStyle, ...wallHintStyle, pointerEvents: "auto" }}
+          onClick={finishTour}>
+          {tourMode === "record" ? "● Recording · Stop & save" : "End tour"} (Esc)
+        </button>
+      )}
       <Canvas
+        id="house-view"
         shadows
-        dpr={[1, 2]}
-        camera={{ fov: 60, position: [0, 5, 10] }}
+        dpr={recording ? 1 : [1, 2]}
+        resize={{ offsetSize: true }}
+        style={recording ? {
+          ...recordingSize, position: "absolute", left: "50%", top: "50%",
+          transform: `translate(-50%, -50%) scale(${previewScale})`,
+        } : undefined}
+        camera={{ fov: 65, position: [0, 5, 10] }}
         gl={{
           // The EffectComposer does its own MSAA, so canvas AA would only cost FPS
           antialias: false,
@@ -227,7 +280,7 @@ function HouseScene() {
             contactEquationRelaxation: 2,
           }}
         >
-          <Player />
+          <Player touring={!!tourMode} />
 
           {fixedModels.map((model, index) => (
             <PhysicsObject
@@ -247,7 +300,7 @@ function HouseScene() {
               position={model.position}
               rotation={model.rotation}
               onInteract={() => {
-                setShowOverlay(true);
+                if (!tourMode) setShowOverlay(true);
               }}
             />
           ))}
@@ -257,6 +310,8 @@ function HouseScene() {
               <PhysicsObject
                 key={`furn-${index}`}
                 url={model.model}
+                surfaces={model.surfaces}
+                collisionBoxes={model.collisionBoxes}
                 indoorReflections={model.name === "bathroomShower" && timeOfDay === "day"}
                 position={model.position}
                 rotation={model.rotation || [0, 0, 0]}
@@ -274,9 +329,12 @@ function HouseScene() {
             ))}
         </Physics>
 
-        <PointerLockControls />
+        {!isFurnitureHidden && <VanityMirror />}
+        {tourMode ? (
+          <HouseTour mode={tourMode} onFinish={finishTour} onError={tourFailed} onVideo={setVideo} />
+        ) : <PointerLockControls selector="#house-view canvas" />}
         <WallPainter
-          enabled={!menuWall && !isMeasuring && !showOverlay}
+          enabled={tool === "wallpapers" && !consoleOpen && !menuWall && !showOverlay}
           onAim={setAimedWall}
           onOpen={openWallMenu}
         />
@@ -287,6 +345,36 @@ function HouseScene() {
     </div>
   );
 }
+
+function VideoDownload({ video }: { video: Blob }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const href = URL.createObjectURL(video);
+    const anchor = link.current!;
+    anchor.href = href;
+    const download = window.setTimeout(() => anchor.click(), 0);
+    return () => {
+      window.clearTimeout(download);
+      URL.revokeObjectURL(href);
+    };
+  }, [video]);
+  return (
+    <a style={tourButtonStyle} ref={link}
+      download={video.type.includes("mp4") ? "house-tour.mp4" : "house-tour.webm"}>
+      Save last video
+    </a>
+  );
+}
+
+const tourPanelStyle: React.CSSProperties = {
+  position: "absolute", left: "1rem", top: "1rem", zIndex: 10,
+  display: "flex", flexWrap: "wrap", gap: "0.5rem", maxWidth: "45%",
+};
+
+const tourButtonStyle: React.CSSProperties = {
+  padding: "0.5rem 1rem", borderRadius: "8px", background: "#40332b",
+  color: "#fff", cursor: "pointer", border: 0,
+};
 
 const wallHintStyle: React.CSSProperties = {
   position: "absolute",

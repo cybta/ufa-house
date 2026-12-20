@@ -51,17 +51,19 @@ export const fixedModels: ThreeModel[] = [
 
   // Radiators
   {
+    // Hall end of the 168 cm entrance wall. The panel ends 5 cm before
+    // the return at x = -5.83, leaving 17.5 mm for clearance past the fitting.
+    name: 'entrance radiator',
+    model: '/3dmodels/radiators/700.glb',
+    position: [-5.43, 1, 4.2],
+    rotation: [0, 0, 0],
+  },
+  {
     // Bottom centre, 1 m above the floor and 25 cm clear of the vanity.
     name: 'Utility room towel radiator',
     model: '/3dmodels/radiators/utility-heater.glb',
     position: [-6.98, 1.6, 6.625],
     rotation: [0, Math.PI / 2, 0],
-  },
-  {
-    name: 'entrance radiator',
-    model: '/3dmodels/radiators/400.glb',
-    position: [-4.42, 1, 4.2],
-    rotation: [0, 0, 0],
   },
   {
     name: 'Salon radiator',
@@ -78,7 +80,7 @@ export const fixedModels: ThreeModel[] = [
   {
     name: 'Guestroom radiator',
     model: '/3dmodels/radiators/800.glb',
-    position: [-7.6, 0.91, 8.75],
+    position: [-10.3, 0.91, 8.75],
     rotation: [0, Math.PI, 0],
   },
   {
@@ -107,12 +109,6 @@ export const fixedModels: ThreeModel[] = [
   },
 
   // Sockets
-  {
-    name: 'Entrance socket ',
-    model: '/3dmodels/sockets/socket-socket.glb',
-    position: [-5.83, 0.91, 5.6],
-    rotation: [Math.PI / 2, 0, -Math.PI / 2],
-  },
   {
     name: 'Salon TV-socket',
     model: '/3dmodels/sockets/socket-socket-cable-ethernet.glb',
