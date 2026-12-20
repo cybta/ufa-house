@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
 import { setWallpaperDaylight } from '../materials/wallFinishes';
 import { Environment, Sky, Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -12,7 +13,13 @@ const SHADOW_EXTENT = 16;
 const PLOT_CENTER: [number, number, number] = [-11, 0, 1];
 const PLOT_EXTENT = 20;
 
-export const SceneLighting = ({ lighting, wholePlot = false }: { lighting: LightingPreset; wholePlot?: boolean }) => {
+interface LightingProps {
+  lighting: LightingPreset;
+  wholePlot: boolean;
+  shadowLayout: string | null;
+}
+
+export const SceneLighting = ({ lighting, wholePlot, shadowLayout }: LightingProps) => {
   const center = wholePlot ? PLOT_CENTER : HOUSE_CENTER;
   const extent = wholePlot ? PLOT_EXTENT : SHADOW_EXTENT;
   useLayoutEffect(() => {
@@ -26,6 +33,18 @@ export const SceneLighting = ({ lighting, wholePlot = false }: { lighting: Light
   }, [center]);
 
   const [dx, dy, dz] = lighting.sun.direction;
+  const get = useThree(state => state.get);
+  // The sun's shadow camera is fixed in world space. Walking and looking
+  // around can reuse its map until the sun or the shadow casters change.
+  useLayoutEffect(() => {
+    const { gl, invalidate } = get();
+    const shadows = gl.shadowMap;
+    const previous = shadows.autoUpdate;
+    shadows.autoUpdate = shadowLayout === null;
+    shadows.needsUpdate = true;
+    invalidate();
+    return () => { shadows.autoUpdate = previous; };
+  }, [get, shadowLayout, wholePlot, dx, dy, dz]);
   const sunPosition: [number, number, number] = [center[0] + dx, center[1] + dy, center[2] + dz];
   // The environment map is baked once per mount: re-bake it when the sun moves a few degrees
   const length = Math.hypot(dx, dy, dz) || 1;

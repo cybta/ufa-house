@@ -84,21 +84,12 @@ export const InteractableObject = ({
     useRef<THREE.Mesh>(null)
   ); // Explicitly provide the ref type
 
-  // --- INTERACTION LOGIC ---
+  const targetPos = useMemo(() => new THREE.Vector3(...position), [position]);
   useFrame(({ camera, raycaster }) => {
     if (!meshRef.current) return;
-
-    const targetPos = new THREE.Vector3(...position);
-    const dist = camera.position.distanceTo(targetPos);
-
-    // Deep check for intersections in the group
-    const intersects = raycaster.intersectObjects([meshRef.current], true);
-
-    if (dist < interactionDistance && intersects.length > 0) {
-      if (!isHovered) setIsHovered(true);
-    } else {
-      if (isHovered) setIsHovered(false);
-    }
+    const nearby = camera.position.distanceToSquared(targetPos) < interactionDistance ** 2;
+    const hovered = nearby && raycaster.intersectObject(meshRef.current, true).length > 0;
+    if (hovered !== isHovered) setIsHovered(hovered);
   });
 
   useEffect(() => {

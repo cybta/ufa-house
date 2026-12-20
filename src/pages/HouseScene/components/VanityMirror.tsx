@@ -122,10 +122,15 @@ export function VanityMirror() {
     mirror.dispose();
   }, [mirror]);
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, gl }) => {
     // Skip the second scene render outside the utility room and its doorway.
     const { x, y, z } = camera.position;
-    if (group.current) group.current.visible = y < 3.4 && x > -6.98 && x < -4.1 && z > 4 && z < 8.9;
+    const visible = y < 3.4 && x > -6.98 && x < -4.1 && z > 4 && z < 8.9;
+    if (group.current && group.current.visible !== visible) {
+      group.current.visible = visible;
+      // The walnut shelves in this group cast shadows.
+      gl.shadowMap.needsUpdate = true;
+    }
   });
 
   return (

@@ -75,6 +75,8 @@ function HouseScene() {
     [realSun, sunClock.date, sunClock.minutes]
   );
   const [tourMode, setTourMode] = useState<TourMode | null>(null);
+  // Tours and live tools sample the scene even if the player is still.
+  const continuous = !ready || !!tourMode || isMeasuring || tool === "wallpapers" || realSun;
   const recording = tourMode === "record";
   // "house" plays the full tour; otherwise a single-room fly-in.
   const [tourRoom, setTourRoom] = useState("house");
@@ -287,6 +289,7 @@ function HouseScene() {
       <LoadingScreen ready={ready} />
       <Canvas
         id="house-view"
+        frameloop={continuous ? "always" : "demand"}
         shadows
         dpr={recording ? 1 : [1, 2]}
         resize={{ offsetSize: true }}
@@ -304,11 +307,13 @@ function HouseScene() {
       >
         <Suspense fallback={null}>
         {/* Daylight preset in data/lightingPresets.ts; the "sun" tool replaces it with the real sun */}
-        <SceneLighting lighting={lighting} wholePlot={realSun} />
+        <SceneLighting lighting={lighting} wholePlot={realSun}
+          shadowLayout={ready ? (isFurnitureHidden ? "empty" : entranceFinish) : null} />
         <OpenSpaceLights on={lightsOn} />
         <FloorVariant tone={floorTone} />
 
         <Physics
+          shouldInvalidate={false}
           gravity={[0, -9.7, 0]}
           tolerance={0.001}
           iterations={20}

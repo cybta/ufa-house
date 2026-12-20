@@ -22,7 +22,7 @@ const EYE_OFFSET = PLAYER_HEIGHT - EYES_BELOW_TOP - RADIUS; // above the sphere'
 const FOCAL_LENGTH_MM = 15.5;
 
 export const Player = ({ touring = false, onReady }: { touring?: boolean; onReady?: () => void }) => {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
   // Re-fit the lens whenever the window's shape changes
   const lensAspect = useRef(0);
 
@@ -46,12 +46,23 @@ export const Player = ({ touring = false, onReady }: { touring?: boolean; onRead
   const pos = useRef<number[] | null>(null);
   const loadedFrame = useRef<number | null>(null);
   useEffect(
-    () => api.position.subscribe((p) => (pos.current = p)),
-    [api.position]
+    () => api.position.subscribe((p) => {
+      // Continue through falling and settling, ignoring sub-millimetre jitter.
+      const last = pos.current;
+      if (!last || p.some((value, i) => Math.abs(value - last[i]) > 0.0001)) {
+        pos.current = p;
+        invalidate();
+      }
+    }),
+    [api.position, invalidate]
   );
 
   const { moveForward, moveBackward, moveLeft, moveRight } =
     usePlayerControls(!onReady);
+  // React state changes alone don't wake a demand-driven canvas.
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, moveForward, moveBackward, moveLeft, moveRight, touring, onReady]);
 
   useFrame(() => {
     if (touring) {
@@ -81,21 +92,11 @@ export const Player = ({ touring = false, onReady }: { touring?: boolean; onRead
       return;
     }
 
-    // 2. Calculate movement direction
-    const frontVector = new THREE.Vector3(
-      0,
-      0,
-      Number(moveBackward) - Number(moveForward)
+    if (moveForward || moveBackward || moveLeft || moveRight) invalidate();
+    const direction = new THREE.Vector3(
+      Number(moveRight) - Number(moveLeft), 0, Number(moveBackward) - Number(moveForward)
     );
-    const sideVector = new THREE.Vector3(
-      Number(moveLeft) - Number(moveRight),
-      0,
-      0
-    );
-
-    const direction = new THREE.Vector3();
     direction
-      .subVectors(frontVector, sideVector)
       .normalize()
       .multiplyScalar(SPEED)
       .applyEuler(camera.rotation);
