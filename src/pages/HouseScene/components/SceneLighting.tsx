@@ -8,24 +8,28 @@ import type { LightingPreset } from '../data/lightingPresets';
 // whole building sits inside a tight, high-resolution shadow frustum
 const HOUSE_CENTER: [number, number, number] = [-7.5, 0, 4.5];
 const SHADOW_EXTENT = 16;
+// With the real sun ("sun" tool) the shadow frame covers the whole plot, for the garden
+const PLOT_CENTER: [number, number, number] = [-11, 0, 1];
+const PLOT_EXTENT = 20;
 
-export const SceneLighting = ({ lighting }: { lighting: LightingPreset }) => {
+export const SceneLighting = ({ lighting, wholePlot = false }: { lighting: LightingPreset; wholePlot?: boolean }) => {
+  const center = wholePlot ? PLOT_CENTER : HOUSE_CENTER;
+  const extent = wholePlot ? PLOT_EXTENT : SHADOW_EXTENT;
   useLayoutEffect(() => {
     setWallpaperDaylight(lighting.sky);
   }, [lighting.sky]);
 
   const target = useMemo(() => {
     const obj = new THREE.Object3D();
-    obj.position.set(...HOUSE_CENTER);
+    obj.position.set(...center);
     return obj;
-  }, []);
+  }, [center]);
 
   const [dx, dy, dz] = lighting.sun.direction;
-  const sunPosition: [number, number, number] = [
-    HOUSE_CENTER[0] + dx,
-    HOUSE_CENTER[1] + dy,
-    HOUSE_CENTER[2] + dz,
-  ];
+  const sunPosition: [number, number, number] = [center[0] + dx, center[1] + dy, center[2] + dz];
+  // The environment map is baked once per mount: re-bake it when the sun moves a few degrees
+  const length = Math.hypot(dx, dy, dz) || 1;
+  const envKey = [dx, dy, dz].map(v => Math.round((v / length) * 20)).join(',');
 
   return (
     <>
@@ -38,7 +42,7 @@ export const SceneLighting = ({ lighting }: { lighting: LightingPreset }) => {
           {/* Same sky baked into the environment map, so reflections and
               image-based light match what you see outside */}
           <Environment
-            key="day-env"
+            key={`day-env-${envKey}`}
             resolution={256}
             frames={1}
             environmentIntensity={lighting.environmentIntensity}
@@ -77,11 +81,11 @@ export const SceneLighting = ({ lighting }: { lighting: LightingPreset }) => {
         shadow-normalBias={0.03}
         shadow-radius={4}
         shadow-camera-near={1}
-        shadow-camera-far={80}
-        shadow-camera-left={-SHADOW_EXTENT}
-        shadow-camera-right={SHADOW_EXTENT}
-        shadow-camera-top={SHADOW_EXTENT}
-        shadow-camera-bottom={-SHADOW_EXTENT}
+        shadow-camera-far={100}
+        shadow-camera-left={-extent}
+        shadow-camera-right={extent}
+        shadow-camera-top={extent}
+        shadow-camera-bottom={-extent}
       />
     </>
   );

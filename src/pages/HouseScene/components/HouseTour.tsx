@@ -1,7 +1,7 @@
-﻿import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { recordingSize, tour, tourSeconds } from '../data/tour';
+import { recordingSize, secondsOf, type Shot } from '../data/tour';
 
 export type TourMode = 'preview' | 'record';
 
@@ -9,7 +9,9 @@ function recordCanvas(canvas: HTMLCanvasElement, onError: Props['onError'], onVi
   const stream = canvas.captureStream(30);
   const release = () => stream.getTracks().forEach(track => track.stop());
   try {
-    const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+    // MP4 (H.264) where the browser can record it (Chrome, Edge, Safari); WebM otherwise.
+    const mimeType = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4',
+      'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
       .find(type => MediaRecorder.isTypeSupported(type));
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 20_000_000 });
     const chunks: Blob[] = [];
@@ -38,12 +40,13 @@ function recordCanvas(canvas: HTMLCanvasElement, onError: Props['onError'], onVi
 
 interface Props {
   mode: TourMode;
+  shots: Shot[];
   onFinish: () => void;
   onError: (message: string) => void;
   onVideo: (video: Blob) => void;
 }
 
-export function HouseTour({ mode, onFinish, onError, onVideo }: Props) {
+export function HouseTour({ mode, shots, onFinish, onError, onVideo }: Props) {
   const { camera, gl } = useThree();
   const elapsed = useRef(0);
   const focus = useRef(new Vector3());
@@ -69,24 +72,21 @@ export function HouseTour({ mode, onFinish, onError, onVideo }: Props) {
     // ResizeObserver updates the drawing buffer asynchronously on entering record mode.
     if (mode === 'record' && !stop.current &&
         (gl.domElement.width !== recordingSize.width || gl.domElement.height !== recordingSize.height)) return;
-    if (elapsed.current > tourSeconds) {
+    if (elapsed.current > secondsOf(shots)) {
       onFinish();
       return;
     }
     let time = elapsed.current;
-    for (const shot of tour) {
+    for (const shot of shots) {
       if (time > shot.seconds) {
         time -= shot.seconds;
         continue;
       }
-      const t = time / shot.seconds;
-      // Ease into each tracking shot without stopping in the middle of a room.
-      const u = t - 0.2 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
-      shot.eye.getPointAt(u, camera.position);
-      camera.lookAt(shot.focus.getPointAt(u, focus.current));
+      shot.pose(time / shot.seconds, camera.position, focus.current);
+      camera.lookAt(focus.current);
+      if (camera instanceof PerspectiveCamera) camera.setFocalLength(shot.focalLength ?? 18);
       break;
     }
-    if (camera instanceof PerspectiveCamera) camera.setFocalLength(18);
     // Start on the first rendered tour frame, after suspended assets have loaded.
     if (mode === 'record' && !stop.current) {
       try {

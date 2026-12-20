@@ -1,5 +1,5 @@
 // src/HouseScene.tsx
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/cannon";
 import { PointerLockControls } from "@react-three/drei";
@@ -8,14 +8,21 @@ import { PhysicsObject } from "./components/3DObject";
 import { ToolConsole, type Tool } from "./components/ToolConsole";
 import { Player } from "./components/Player";
 import { VanityMirror } from "./components/VanityMirror";
+import { EntranceWall, type EntranceFinish } from "./components/EntranceWall";
 import { HouseTour, type TourMode } from "./components/HouseTour";
-import { recordingSize, tourSeconds } from "./data/tour";
+import { recordingSize, secondsOf, tour } from "./data/tour";
+import { roomTours } from "./data/roomTours";
+import { sunLighting } from "./data/sunLighting";
+import { SunPanel } from "./components/SunPanel";
+import { useSunClock } from "./utils/useSunClock";
+import { sunAt } from "../../lib/sun/solar";
 import { InteractableObject } from "./components/InteractableModel";
 import InterActionPopup from "./components/popups";
 import { GlowStrip } from "./components/GlowStrip";
 import { MeasureTool, type MeasureReading } from "./components/MeasureTool";
 import { MeasureHud } from "./components/MeasureHud";
 import { SceneLighting } from "./components/SceneLighting";
+import { OpenSpaceLights } from "./components/lights/OpenSpaceLights";
 import { PostEffects } from "./components/PostEffects";
 import { FloorVariant, type FloorTone } from "./components/FloorVariant";
 import { WallPainter } from "./components/WallPainter";
@@ -29,7 +36,6 @@ import {
   glowStrips,
   interactiveModels,
   lightingPresets,
-  type TimeOfDay,
 } from "./data";
 
 // import { Debug } from '@react-three/cannon'; // Import this
@@ -38,11 +44,14 @@ function HouseScene() {
   const [isFurnitureHidden, setFurnitureHidden] = useState(false);
   const [showOverlay, setShowOverlay] = useState(false);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [lightsOn, setLightsOn] = useState(true);
   const [tool, setTool] = useState<Tool | null>(null);
   const [isMeasuring, setMeasuring] = useState(false);
   const [showWallUsage, setShowWallUsage] = useState(false);
+  const [entranceFinish, setEntranceFinish] = usePersistentState<EntranceFinish>(
+    "entranceFinish", "mirror", ["mirror", "print"]
+  );
   const [measureReading, setMeasureReading] = useState<MeasureReading>({
     step: "first",
     result: null,
@@ -56,9 +65,19 @@ function HouseScene() {
   // Wall at the crosshair, and the wall whose finish menu is open
   const [aimedWall, setAimedWall] = useState<string | null>(null);
   const [menuWall, setMenuWall] = useState<string | null>(null);
-  const lighting = lightingPresets[timeOfDay];
+  // Daylight by default; the "sun" tool uses the real sun for a date and time
+  const sunClock = useSunClock();
+  const realSun = tool === "sun";
+  const lighting = useMemo(
+    () => (realSun ? sunLighting(sunAt(sunClock.date, sunClock.minutes)) : lightingPresets.day),
+    [realSun, sunClock.date, sunClock.minutes]
+  );
   const [tourMode, setTourMode] = useState<TourMode | null>(null);
   const recording = tourMode === "record";
+  // "house" plays the full tour; otherwise a single-room fly-in.
+  const [tourRoom, setTourRoom] = useState("house");
+  const room = roomTours.find((r) => r.id === tourRoom);
+  const tourShots = useMemo(() => (room ? [room.shot] : tour), [room]);
   const [previewScale, setPreviewScale] = useState(1);
   useEffect(() => {
     if (!recording) return;
@@ -70,7 +89,9 @@ function HouseScene() {
     return () => window.removeEventListener("resize", fit);
   }, [recording]);
   const [tourError, setTourError] = useState("");
-  const [video, setVideo] = useState<Blob | null>(null);
+  const [video, setVideo] = useState<{ blob: Blob; name: string } | null>(null);
+  const videoName = room ? `${room.id}-fly-in` : "house-tour";
+  const saveVideo = useCallback((blob: Blob) => setVideo({ blob, name: videoName }), [videoName]);
   const finishTour = useCallback(() => setTourMode(null), []);
   const tourFailed = useCallback((message: string) => {
     setTourError(message);
@@ -94,8 +115,6 @@ function HouseScene() {
     setAimedWall(null);
   };
 
-  const toggleTimeOfDay = () =>
-    setTimeOfDay((prev) => (prev === "day" ? "night" : "day"));
   const toggleFloorTone = () =>
     setFloorTone((prev) => (prev === "dark" ? "light" : "dark"));
 
@@ -130,6 +149,13 @@ function HouseScene() {
         return;
       }
       if (consoleOpen || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isKey(event, "l")) {
+        if (event.target instanceof HTMLElement &&
+            (event.target.isContentEditable || event.target.matches("input, textarea, select"))) return;
+        if (!event.shiftKey) setLightsOn((prev) => !prev);
+        else if (!tourMode && tool === "wallpapers") setShowWallUsage((prev) => !prev);
+        return;
+      }
       if (tourMode) {
         if (event.key === "Escape" || isKey(event, "v") || isKey(event, "r")) finishTour();
         return;
@@ -139,14 +165,8 @@ function HouseScene() {
       if (isKey(event, "h")) {
         setFurnitureHidden((prev) => !prev);
       }
-      if (isKey(event, "t") || isKey(event, "n")) {
-        setTimeOfDay((prev) => (prev === "day" ? "night" : "day"));
-      }
       if (tool === "measure" && isKey(event, "m")) {
         setMeasuring((prev) => !prev);
-      }
-      if (tool === "wallpapers" && isKey(event, "l")) {
-        setShowWallUsage((prev) => !prev);
       }
       if (tool === "wallpapers" && isKey(event, "f")) {
         setFloorTone((prev) => (prev === "dark" ? "light" : "dark"));
@@ -167,21 +187,18 @@ function HouseScene() {
       <div hidden={!!tourMode}>
         <div style={{ position: "absolute", zIndex: 10, top: "1rem", right: "1rem",
           display: "grid", gap: "0.5rem", justifyItems: "end" }}>
-          <button onClick={toggleTimeOfDay} style={{
-            ...tourButtonStyle,
-            background: timeOfDay === "day" ? "#1e2a4a" : "#fff4d6",
-            color: timeOfDay === "day" ? "white" : "#1e2a4a",
-          }}>
-            {timeOfDay === "day" ? "🌙 Night (T)" : "☀️ Day (T)"}
-          </button>
           {tool === "wallpapers" && (
             <>
+              <button style={tourButtonStyle}
+                onClick={() => setEntranceFinish(prev => prev === "mirror" ? "print" : "mirror")}>
+                {entranceFinish === "mirror" ? "Show entrance print" : "Show entrance mirror"}
+              </button>
               <button style={tourButtonStyle} onClick={toggleFloorTone}>
                 {floorTone === "dark" ? "Light floor (F)" : "Dark floor (F)"}
               </button>
               <button style={tourButtonStyle} aria-pressed={showWallUsage}
                 onClick={() => setShowWallUsage(prev => !prev)}>
-                {showWallUsage ? "Hide wall materials (L)" : "Wall materials (L)"}
+                {showWallUsage ? "Hide wall materials (Shift+L)" : "Wall materials (Shift+L)"}
               </button>
               <span style={{ ...tourButtonStyle, cursor: "default" }}>Aim at a wall and press E</span>
             </>
@@ -194,19 +211,34 @@ function HouseScene() {
           )}
           {tool && <button style={tourButtonStyle} onClick={() => selectTool(null)}>Hide tools</button>}
         </div>
+        {realSun && <SunPanel clock={sunClock} />}
         {/* Keep the download mounted so reopening video never downloads it again. */}
         <div hidden={tool !== "video"}>
           <div style={tourPanelStyle}>
+            <select aria-label="Fly-in" style={tourButtonStyle} value={tourRoom}
+              onChange={(event) => setTourRoom(event.target.value)}>
+              <option value="house">Whole house</option>
+              {["First floor", "Second floor"].map((floor) => (
+                <optgroup key={floor} label={floor}>
+                  {roomTours.filter((r) => r.floor === floor).map((r) => (
+                    <option key={r.id} value={r.id}>{r.label}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
             <button style={tourButtonStyle} onClick={() => startTour("preview")}>
-              Tour · {tourSeconds}s (V)
+              {room ? room.label : "Tour"} · {secondsOf(tourShots)}s (V)
             </button>
             <button style={tourButtonStyle} onClick={() => startTour("record")}>
               Record 1080p (R)
             </button>
-            {video && <VideoDownload video={video} />}
+            {video && <VideoDownload video={video.blob} name={video.name} />}
             {tourError && <span role="alert" style={tourButtonStyle}>{tourError}</span>}
           </div>
         </div>
+        {tool === "wallpapers" && !menuWall && !showOverlay && (
+          <AimCross active={!!aimedWall} />
+        )}
         {tool === "wallpapers" && aimedWall && !menuWall && !showOverlay && (
           <div style={wallHintStyle}>Press [E] to change this wall</div>
         )}
@@ -265,8 +297,9 @@ function HouseScene() {
         }}
         onCreated={({ gl }) => setCanvasEl(gl.domElement)}
       >
-        {/* Day/night values live in data/lightingPresets.ts */}
-        <SceneLighting lighting={lighting} />
+        {/* Daylight preset in data/lightingPresets.ts; the "sun" tool replaces it with the real sun */}
+        <SceneLighting lighting={lighting} wholePlot={realSun} />
+        <OpenSpaceLights on={lightsOn} />
         <FloorVariant tone={floorTone} />
 
         <Physics
@@ -312,7 +345,7 @@ function HouseScene() {
                 url={model.model}
                 surfaces={model.surfaces}
                 collisionBoxes={model.collisionBoxes}
-                indoorReflections={model.name === "bathroomShower" && timeOfDay === "day"}
+                indoorReflections={model.name === "bathroomShower" && lighting.sky}
                 position={model.position}
                 rotation={model.rotation || [0, 0, 0]}
               />
@@ -330,8 +363,9 @@ function HouseScene() {
         </Physics>
 
         {!isFurnitureHidden && <VanityMirror />}
+        {!isFurnitureHidden && <EntranceWall finish={entranceFinish} />}
         {tourMode ? (
-          <HouseTour mode={tourMode} onFinish={finishTour} onError={tourFailed} onVideo={setVideo} />
+          <HouseTour mode={tourMode} shots={tourShots} onFinish={finishTour} onError={tourFailed} onVideo={saveVideo} />
         ) : <PointerLockControls selector="#house-view canvas" />}
         <WallPainter
           enabled={tool === "wallpapers" && !consoleOpen && !menuWall && !showOverlay}
@@ -346,7 +380,7 @@ function HouseScene() {
   );
 }
 
-function VideoDownload({ video }: { video: Blob }) {
+function VideoDownload({ video, name }: { video: Blob; name: string }) {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const href = URL.createObjectURL(video);
@@ -360,9 +394,22 @@ function VideoDownload({ video }: { video: Blob }) {
   }, [video]);
   return (
     <a style={tourButtonStyle} ref={link}
-      download={video.type.includes("mp4") ? "house-tour.mp4" : "house-tour.webm"}>
+      download={`${name}.${video.type.includes("mp4") ? "mp4" : "webm"}`}>
       Save last video
     </a>
+  );
+}
+
+// Small cross at the screen centre, where the wall painter aims; amber when on a wall
+function AimCross({ active }: { active: boolean }) {
+  const color = active ? "#ffc94d" : "rgba(255,255,255,0.85)";
+  const bar: React.CSSProperties = { position: "absolute", background: color, boxShadow: "0 0 2px rgba(0,0,0,0.8)" };
+  return (
+    <div aria-hidden style={{ position: "absolute", left: "50%", top: "50%", width: 18, height: 18,
+      transform: "translate(-50%, -50%)", zIndex: 10, pointerEvents: "none" }}>
+      <div style={{ ...bar, left: 8, top: 0, width: 2, height: 18 }} />
+      <div style={{ ...bar, top: 8, left: 0, width: 18, height: 2 }} />
+    </div>
   );
 }
 

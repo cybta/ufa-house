@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 
-const commands = ['video', 'wallpapers', 'measure'] as const;
+const commands = ['video', 'wallpapers', 'measure', 'sun'] as const;
 export type Tool = typeof commands[number];
 
 export function ToolConsole({ onSelect, onClose }: {

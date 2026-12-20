@@ -4,6 +4,7 @@ import {
   wallFinishes,
   type WallFinish,
 } from '../data/wallMaterials';
+import { DEFAULT_WALL_FINISHES } from '../data/wallDefaults';
 
 // Walls in house-finished.glb carry their own material named "wall-..."
 // (tools/rooms/house_walls.py). This module finds them, swaps their
@@ -39,11 +40,14 @@ export const setWallpaperDaylight = (day: boolean) => {
   wallpaperDaylight.value = day;
 };
 
+// Saved choices, or the defaults when this browser has never changed a wall
 const loadChoices = (): Record<string, string> => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === null) return { ...DEFAULT_WALL_FINISHES };
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return JSON.parse(saved);
   } catch {
-    return {};
+    return { ...DEFAULT_WALL_FINISHES };
   }
 };
 
@@ -154,5 +158,38 @@ export const applyFinish = (wall: string, finishId: string) => {
   if (!mesh) return;
   setFinish(mesh, finishId);
   saveChoice(wall, finishId);
+  if (highlighted) highlightFinish(highlighted);
+  else changed();
+};
+
+// Back to DEFAULT_WALL_FINISHES on every wall
+export const resetToDefaults = () => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_WALL_FINISHES));
+  walls.forEach((mesh, wall) => setFinish(mesh, DEFAULT_WALL_FINISHES[wall] ?? ORIGINAL_FINISH));
+  if (highlighted) highlightFinish(highlighted);
+  else changed();
+};
+
+// Shows every wall with one finish in a bright tint, through other walls, so
+// it can be found from anywhere in the house. null clears it.
+const highlightMaterial = new THREE.MeshBasicMaterial({
+  color: '#ff3df5', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false,
+});
+const overlays: THREE.Mesh[] = [];
+let highlighted: string | null = null;
+export const highlightedFinish = () => highlighted;
+export const highlightFinish = (finishId: string | null) => {
+  overlays.splice(0).forEach((o) => o.removeFromParent());
+  highlighted = finishId;
+  if (finishId) {
+    walls.forEach((mesh) => {
+      if ((mesh.userData.finishId ?? ORIGINAL_FINISH) !== finishId) return;
+      const overlay = new THREE.Mesh(mesh.geometry, highlightMaterial);
+      overlay.renderOrder = 999;
+      overlay.raycast = () => {}; // never in the way of aiming or measuring
+      mesh.add(overlay);
+      overlays.push(overlay);
+    });
+  }
   changed();
 };

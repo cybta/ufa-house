@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { wallFinishes } from '../data/wallMaterials';
 import { finishUsage, useWallsVersion } from '../materials/wallUsage';
+import { highlightedFinish, highlightFinish, resetToDefaults } from '../materials/wallFinishes';
 
-// How many m2 of wall each finish covers right now (toggle with L).
+// How many m2 of wall each finish covers right now (toggle with Shift+L).
 // Net areas: openings are holes in the model. Bathrooms aren't included
 // (their walls are tiled, not part of the wall finishes).
+// Number keys (or a click) highlight every wall with that finish; 0 clears.
 export const WallUsagePanel = () => {
   useWallsVersion(); // refresh whenever a wall changes
   const usage = finishUsage();
@@ -14,6 +17,22 @@ export const WallUsagePanel = () => {
     (t, r) => ({ inside: t.inside + r.use!.inside, facade: t.facade + r.use!.facade }),
     { inside: 0, facade: 0 }
   );
+  const lit = highlightedFinish();
+  const ids = rows.map((r) => r.finish.id).join(',');
+
+  const toggle = (id: string) => highlightFinish(highlightedFinish() === id ? null : id);
+  useEffect(() => {
+    const order = ids.split(',');
+    const onKey = (event: KeyboardEvent) => {
+      const n = /^Digit(\d)$/.exec(event.code)?.[1];
+      if (n === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (n === '0') highlightFinish(null);
+      else if (order[Number(n) - 1]) toggle(order[Number(n) - 1]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ids]);
+  useEffect(() => () => highlightFinish(null), []); // clear when the panel closes
 
   return (
     <div style={panelStyle}>
@@ -27,9 +46,11 @@ export const WallUsagePanel = () => {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ finish, use }) => (
-            <tr key={finish.id}>
+          {rows.map(({ finish, use }, i) => (
+            <tr key={finish.id} onClick={() => toggle(finish.id)} title="Highlight these walls"
+              style={{ cursor: 'pointer', background: lit === finish.id ? 'rgba(255,61,245,0.35)' : undefined }}>
               <td style={cellLeft}>
+                <span style={keyStyle}>{i + 1}</span>
                 <span style={{ ...swatchStyle, background: swatchOf(finish.color, finish.map) }} />
                 {finish.name}
               </td>
@@ -47,6 +68,14 @@ export const WallUsagePanel = () => {
       <div style={{ opacity: 0.55, fontSize: '11px', marginTop: '0.5rem' }}>
         Net wall area, bathrooms excluded. Add a cutting allowance when buying.
       </div>
+      <div style={{ opacity: 0.75, fontSize: '11px', marginTop: '0.35rem' }}>
+        Press 1-{rows.length} to highlight where a finish is used (seen through walls), 0 to clear.
+      </div>
+      <button type="button" style={resetStyle} onClick={() => {
+        if (window.confirm('Put every wall back to the default finishes?')) resetToDefaults();
+      }}>
+        Reset to default
+      </button>
     </div>
   );
 };
@@ -68,7 +97,15 @@ const panelStyle: React.CSSProperties = {
   fontFamily: 'sans-serif',
   fontSize: '13px',
   minWidth: '280px',
-  pointerEvents: 'none',
+};
+
+const keyStyle: React.CSSProperties = {
+  display: 'inline-block', width: '16px', marginRight: '6px', opacity: 0.6, fontFamily: 'monospace',
+};
+
+const resetStyle: React.CSSProperties = {
+  marginTop: '0.6rem', padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.3)',
+  background: 'rgba(255,255,255,0.1)', color: 'white', fontSize: '12px', cursor: 'pointer',
 };
 
 const cell: React.CSSProperties = { textAlign: 'right', padding: '3px 0 3px 12px', whiteSpace: 'nowrap' };

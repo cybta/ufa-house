@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import HouseScene from './pages/HouseScene';
+import SunPath from './pages/SunPath';
 import Nav from './components/Nav';
 
 // A simple Home component so the screen isn't empty
@@ -20,6 +21,7 @@ const App = () => {
       <Routes>
         <Route path='/' element={<Home />} />
         <Route path='/HouseScene' element={<HouseScene />} />
+        <Route path='/SunPath' element={<SunPath />} />
       </Routes>
     </Router>
   );

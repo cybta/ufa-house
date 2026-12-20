@@ -12,6 +12,15 @@ function tvChair(name: string, x: number, z: number): ThreeModel {
 
 export const furnitureModels: ThreeModel[] = [
   {
+    // tools/furniture/entry_shoes.py uses the centre of the 168 cm radiator wall.
+    name: 'entranceShoeCabinet',
+    model: '/3dmodels/entry-shoes.glb',
+    position: [-4.99, 0.6, 4.1],
+    collisionBoxes: [
+      { position: [.43, .68, .136], args: [.72, 1.36, .27] },
+    ],
+  },
+  {
     name: 'entrance',
     // Left when entering. Back at z=5.90, pulls flush with the door reveal at 5.30.
     model: '/3dmodels/entry-wardrobe.glb',

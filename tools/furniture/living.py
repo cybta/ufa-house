@@ -1,6 +1,7 @@
 ﻿"""Blender 4.4 -b --factory-startup -P tools/furniture/living.py [-- --preview].
 Local coordinates in metres, relative to the sectional, X towards the window.
 """
+import bmesh
 import bpy
 import numpy as np
 import random
@@ -97,11 +98,8 @@ def mesh(name, mat, nx, ny, point, repeat=(1,1)):
     return ob
 
 
-def box(name, pos, size, mat, radius=.003, round_top=False):
-    if round_top:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=72,location=pos)
-    else:
-        bpy.ops.mesh.primitive_cube_add(location=pos)
+def box(name, pos, size, mat, radius=.003):
+    bpy.ops.mesh.primitive_cube_add(location=pos)
     ob = bpy.context.object
     ob.name = name
     ob.dimensions = size
@@ -144,9 +142,6 @@ for side in [-1,1]:
 
 box('Bound edge',(-.67,-1.27,.006),(1.92,1.68,.012),binding,.005)
 mesh('Woven pile',rug,1,1,lambda u,v:(-1.625+1.91*u,-2.105+1.67*v,.0125))
-box('Elliptical slab',(-.57,-1.09,.325),(1.04,.61,.045),wood,.011,True)
-for dx,dy in [(-.29,-.084),(.295,-.062),(.02,.135)]:
-    box('Turned pedestal',(-.57+dx,-1.09+dy,.1575),(.177,.177,.29),wood,.006,True)
 
 
 def pot(x,y,z,profile):
@@ -260,6 +255,29 @@ def walnut(name, pos, size):
         for i in face.loop_indices:
             p = me.vertices[me.loops[i].vertex_index].co
             me.uv_layers.active.data[i].uv = (.5+p[along]/2.4,.5+p[across]/1.18+pos[1]*.23)
+    return ob
+
+
+# Round the four corners in plan independently of the smaller edge bevel.
+top = walnut('Coffee table top',(-.57,-1.09,.325),(1.04,.61,.045))
+bm = bmesh.new()
+bm.from_mesh(top.data)
+corners = [e for e in bm.edges if e.verts[0].co.z != e.verts[1].co.z]
+bmesh.ops.bevel(bm,geom=corners,offset=.085,profile=.5,segments=16,affect='EDGES')
+bm.to_mesh(top.data)
+bm.free()
+top.modifiers['Soft edge'].width = .009
+top.modifiers['Soft edge'].segments = 5
+
+# Taper from 46 mm to 30 mm, keeping both ends level against the top and rug.
+for sx in (-1,1):
+    for sy in (-1,1):
+        leg = walnut('Coffee table leg',(-.57+sx*.305,-1.09+sy*.14,.1575),(.046,.046,.29))
+        for vertex in leg.data.vertices:
+            p = vertex.co
+            if p.z < 0:
+                p.x = p.x*30/46 + sx*.027
+                p.y = p.y*30/46 + sy*.019
 
 
 # Wrap the 120 x 210 cm hall opening through the full 35 cm of plaster.
@@ -287,7 +305,7 @@ mesh('Evening hills',landscape,1,1,lambda u,v:(1.298,-2.79+.664*(.5-u),1.45+.797
 for ob in dining:
     bpy.data.objects.remove(ob,do_unlink=True)
 for ob in scene.objects:
-    if not ob.name.startswith(('Elliptical slab','Turned pedestal')):
+    if not ob.name.startswith('Coffee table '):
         ob['visualOnly'] = True
 bpy.ops.export_scene.gltf(export_extras=True,filepath=str(assets/'accents.glb'),export_apply=True,
                           export_image_format='JPEG',export_jpeg_quality=92)
