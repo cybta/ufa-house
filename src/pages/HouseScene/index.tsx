@@ -7,6 +7,8 @@ import { PointerLockControls } from "@react-three/drei";
 import { PhysicsObject } from "./components/3DObject";
 import { ToolConsole, type Tool } from "./components/ToolConsole";
 import { Player } from "./components/Player";
+import { Doors } from "./components/Doors";
+import { Windows } from "./components/Windows";
 import { LoadingScreen, SceneBoundary } from "./components/LoadingScreen";
 import { VanityMirror } from "./components/VanityMirror";
 import { EntranceWall, type EntranceFinish } from "./components/EntranceWall";
@@ -26,6 +28,7 @@ import { SceneLighting } from "./components/SceneLighting";
 import { OpenSpaceLights } from "./components/lights/OpenSpaceLights";
 import { PostEffects } from "./components/PostEffects";
 import { FloorVariant, type FloorTone } from "./components/FloorVariant";
+import { EntranceFloor } from "./components/EntranceFloor";
 import { WallPainter } from "./components/WallPainter";
 import { WallMaterialMenu } from "./components/WallMaterialMenu";
 import { WallUsagePanel } from "./components/WallUsagePanel";
@@ -66,6 +69,7 @@ function HouseScene() {
   );
   // Wall at the crosshair, and the wall whose finish menu is open
   const [aimedWall, setAimedWall] = useState<string | null>(null);
+  const [doorHint, setDoorHint] = useState<string | null>(null);
   const [menuWall, setMenuWall] = useState<string | null>(null);
   // Daylight by default; the "sun" tool uses the real sun for a date and time
   const sunClock = useSunClock();
@@ -190,6 +194,7 @@ function HouseScene() {
         <ToolConsole onSelect={selectTool} onClose={() => setConsoleOpen(false)} />
       )}
       <div hidden={!ready || !!tourMode}>
+        {doorHint && <div style={wallHintStyle}>{doorHint}</div>}
         <div style={{ position: "absolute", zIndex: 10, top: "1rem", right: "1rem",
           display: "grid", gap: "0.5rem", justifyItems: "end" }}>
           {tool === "wallpapers" && (
@@ -311,6 +316,7 @@ function HouseScene() {
           shadowLayout={ready ? (isFurnitureHidden ? "empty" : entranceFinish) : null} />
         <OpenSpaceLights on={lightsOn} />
         <FloorVariant tone={floorTone} />
+        <EntranceFloor />
 
         <Physics
           shouldInvalidate={false}
@@ -325,6 +331,9 @@ function HouseScene() {
           }}
         >
           <Player touring={!!tourMode} onReady={ready ? undefined : () => setReady(true)} />
+          <Windows />
+          <Doors touring={!!tourMode} onHint={setDoorHint}
+            enabled={ready && !tourMode && !consoleOpen && !menuWall && !showOverlay && !isMeasuring} />
 
           {fixedModels.map((model, index) => (
             <PhysicsObject

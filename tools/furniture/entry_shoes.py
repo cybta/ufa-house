@@ -181,18 +181,36 @@ for k,(dx,dd,h) in enumerate([(-152,18,225),(-82,-57,187),(-37,31,255),
 for mat,(vs,fs) in groups.items():
     mesh(mat.name,mat,vs,fs,True)
 
-# Woven runner with irregular dye bands and a bound perimeter.
-y,x = np.indices((576,1920))
-pile = np.full((576,1920,3),[209,161,120],float)
-pile += (noise.normal(0,14,x.shape)+noise.normal(0,10,(576,1))
-         +14*np.cos(y*2*pi/5)+12*np.cos(x*pi/2)*np.sin(y*pi/5))[:,:,None]
-pile += noise.normal(0,12,(96,320))[y//6,x//6,None]
-edge = np.minimum.reduce([x,y,575-y,1919-x])
-pile[(edge<6)|((edge>25)&(edge<34))|((edge>42)&(edge<46))] -= [27,49,45]
-pile[(edge>11)&(edge<22)] += [15,25,30]
-rug = finish('Woven clay runner','FFFFFF',.97,pile)
-box('Rug binding',finish('Bound flax','A36F50'),-400,705,4,2200,640,8,3)
-picture('Carpet',rug,[(-1498,1023,8.2),(698,1023,8.2),(698,387,8.2),(-1498,387,8.2)])
+# One moulded rubber mat centred on the front door. The tile surface is 2 mm up.
+rubber = finish('Charcoal rubber','27292A',.69)
+tread = finish('Rubber tread','383B3C',.78)
+def mat_ring(w,d,r,h):
+    return [pos(470+sx*(w/2-r)+r*cos(a),750+sd*(d/2-r)+r*sin(a),h)
+            for corner,(sx,sd) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)])
+            for a in [(corner+i/8)*pi/2 for i in range(9)]]
+
+# Sloped perimeter, raised lip and recessed dirt channels.
+rings = [mat_ring(*row) for row in [
+    (580,780,20,2), (580,780,20,3), (564,764,15,7),
+    (549,749,12,8), (546,746,11,8), (540,740,9,5)]]
+n = len(rings[0])
+faces = [(k*n+i,(k+1)*n+i,(k+1)*n+(i+1)%n,k*n+(i+1)%n)
+         for k in range(len(rings)-1) for i in range(n)]
+faces.append(list(reversed(range(5*n,6*n))))
+mesh('Rubber entrance mat',rubber,sum(rings,[]),faces)
+
+# Split the scraper ribs into four banks with three drainage grooves.
+vertices, faces = [], []
+for i in range(37):
+    for j in range(4):
+        x,d = 470+(i-18)*14,750+(j-1.5)*181
+        start = len(vertices)
+        for z,w,l in [(5,10,173),(8.5,7,170)]:
+            vertices.extend(pos(x+sx*w/2,d+sd*l/2,z)
+                            for sx,sd in [(1,1),(-1,1),(-1,-1),(1,-1)])
+        faces.extend((start+k,start+k+4,start+4+(k+1)%4,start+(k+1)%4) for k in range(4))
+        faces.append(tuple(start+k for k in (7,6,5,4)))
+soften(mesh('Scraper ribs',tread,vertices,faces),.8)
 
 def export(name):
     bpy.ops.export_scene.gltf(filepath=str(assets/(name+'.glb')),export_apply=True,
@@ -208,6 +226,8 @@ def select(objects):
 main = set(scene.objects)
 select(main)
 export('entry-shoes')
+if '--shoes-only' in sys.argv:
+    sys.exit(0)
 
 # Alternate portrait above the radiator, in an oak-coloured walnut frame.
 y,x = np.indices((960,640))/960

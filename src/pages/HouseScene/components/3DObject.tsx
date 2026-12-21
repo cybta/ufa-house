@@ -7,6 +7,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { useThree } from '@react-three/fiber';
 import { prepareModel } from '../utils/prepareModel';
 import { applySurfaces, type SurfaceId } from '../materials/surfaces';
+import { windows } from '../materials/windows';
+
+const exteriorPlaster = new Set([
+  'wall-f1-x+380--58', 'wall-f1-x-1120--56', 'wall-f1-y+20--67', 'wall-f1-y-920--67',
+]);
 
 interface PhysicsObjectProps {
   url: string;
@@ -36,6 +41,21 @@ export const PhysicsObject = ({
   const gl = useThree((state) => state.gl);
   const copiedScene = useMemo(() => {
     const clone = scene.clone();
+    // Drop the CAD frames and glass before building the visible house and its trimesh.
+    if (url === '/3dmodels/house-finished.glb') {
+      clone.getObjectByName('Main_Door')?.removeFromParent();
+      for (const { frame, pane } of windows) {
+        clone.getObjectByName(frame)?.removeFromParent();
+        if (pane) clone.getObjectByName(pane)?.removeFromParent();
+      }
+      // The otherwise white exterior plaster has black borders baked into its atlas.
+      clone.traverse(child => {
+        if (child instanceof THREE.Mesh && exteriorPlaster.has(child.material.name)) {
+          child.material = child.material.clone();
+          child.material.map = null;
+        }
+      });
+    }
     if (surfaces) applySurfaces(clone, surfaces);
     if (nodeOffsets) {
       Object.entries(nodeOffsets).forEach(([name, [x, y, z]]) => {
@@ -44,7 +64,7 @@ export const PhysicsObject = ({
     }
     prepareModel(clone, gl.capabilities.getMaxAnisotropy());
     return clone;
-  }, [scene, gl, surfaces, nodeOffsets]);
+  }, [scene, gl, surfaces, nodeOffsets, url]);
 
   // The daytime sky alone gives polished chrome an almost uniform white
   // reflection. Use a room with dark surfaces and bright window highlights.
